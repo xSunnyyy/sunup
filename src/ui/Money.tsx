@@ -34,21 +34,27 @@ export function Money() {
 /** The same line, in days. The list under it says the same thing for a screen reader. */
 function PayLine({ end, n, rows }: { end: string; n: number; rows: BillRow[] }) {
   const { b: { T } } = useApp(), [days, W] = useWidth<HTMLDivElement>()
-  const step = Math.max(1, Math.ceil(n / ((W || 66) / 66))), put: [number, number, number][] = []
-  const flags = rows.map((r) => {
-    const p = Math.max(0, diff(r.d, T)) / n, x = p * W, text = r.b.name + (r.done ? ', paid' : ''), w = text.length * 8.6 + 20
-    const right = x + w > W, a = right ? x - w : x
-    const level = a < 0 ? undefined : [48, 72, 96, 120].find((v) => !put.some((q) => q[2] === v && a < q[1] && a + w > q[0]))
-    if (level) put.push([a, a + w, level])
-    return <span key={r.b.id + r.d} className={'bl' + (right ? ' r' : '') + (r.done ? ' p' : '')} style={vars({ '--p': p, '--v': (level ?? 26) + 'px' })}>{level && <span>{text}</span>}</span>
+  const step = Math.max(1, Math.ceil(n / ((W || 66) / 66))), put: { a: number; z: number; x: number; v: number }[] = []
+  const at = (r: BillRow) => Math.max(0, diff(r.d, T)) / n
+  // What is paid is only a mark. What is still due is named, once for each day.
+  const due = rows.filter((r) => !r.done), flags = [...new Set(due.map(at))].sort((a, b) => b - a).map((p) => {
+    const on = due.filter((r) => at(r) === p), [one, two] = on.map((r) => r.b.name), text = on.length > 2 ? `${one} and ${on.length - 1} more` : on.length > 1 ? `${one} and ${two}` : one!
+    const x = p * W, w = text.length * 8.6 + 20
+    // From the last day back, each name goes on the lowest row where no name or stem is in the way.
+    // Rows above the first may run on over the payday box, which is 122 px wide.
+    const spot = [false, true].flatMap((left) => [40, 64, 88, 112, 136].map((v) => ({ left, v, x, a: left ? x - w : x, z: left ? x : x + w })))
+      .find(({ v, a, z }) => a >= 0 && z <= (v > 40 ? W + 122 : W) && !put.some((q) => (q.v === v && a < q.z && z > q.a) || (q.v > v && q.x > a && q.x < z) || (q.v < v && x > q.a && x < q.z)))
+    if (spot) put.push(spot)
+    return <span key={p} className={'bl' + (spot?.left ? ' r' : '')} style={vars({ '--p': p, '--v': (spot?.v ?? 22) + 'px' })}>{spot && <span>{text}</span>}</span>
   })
   return (
-    <div id="pay" aria-hidden="true" style={vars({ '--ph': Math.max(112, 64 + Math.max(0, ...put.map((q) => q[2]))) + 'px' })}>
+    <div id="pay" aria-hidden="true" style={vars({ '--ph': Math.max(88, 56 + Math.max(0, ...put.map((q) => q.v))) + 'px' })}>
       <u />
       <div id="days" ref={days}>
         {Array.from({ length: Math.ceil(n / step) }, (_, j) => j * step).map((i) => (
           <span key={i} className={i ? 'dy' : 'dy z'} style={vars({ '--p': i / n })}>{i ? (n > 7 ? D(plus(T, i)).getUTCDate() : fmt(plus(T, i), { weekday: 'short' })) : 'Today'}</span>
         ))}
+        {rows.filter((r) => r.done).map((r) => <span key={r.b.id + r.d} className="bl p" style={vars({ '--p': at(r), '--v': '14px' })} />)}
         {flags}
         <span className="nd" style={vars({ '--p': 0 })} />
       </div>
