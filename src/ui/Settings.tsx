@@ -1,0 +1,68 @@
+import { useState, type FormEvent } from 'react'
+import { useApp } from '../app'
+import { clock, nowIn } from '../logic/dates'
+import type { Place } from '../logic/types'
+import { disconnect, patch, useStore } from '../store'
+import { findPlace, syncGoogle, syncWeather } from '../sync'
+import { Close, Field } from './Dialogs'
+
+const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
+
+export function Settings() {
+  const { b } = useApp(), { prefs, conn, link, gcal } = useStore()
+  const [found, setFound] = useState<Place[] | 'none' | 'failed' | null>(null), [bad, setBad] = useState('')
+
+  async function town(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const q = String(new FormData(e.currentTarget).get('town')).trim()
+    if (!q) return
+    try { const r = await findPlace(q); setFound(r.length ? r : 'none') } catch { setFound('failed') }
+  }
+  function choose(place: Place) {
+    patch({ prefs: { ...prefs, place } })
+    setFound(null)
+    void syncWeather(true)
+  }
+  function connect(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget), url = String(f.get('url')).trim(), key = String(f.get('key')).trim()
+    if (!SCRIPT.test(url)) return setBad('The address should start with https://script.google.com/macros/s/ and end with /exec.')
+    if (!key) return setBad('Paste the key from the script’s log.')
+    setBad('')
+    patch({ conn: { url, key }, link: '' })
+    void syncGoogle(true)
+  }
+  const said = link === 'busy' ? 'Asking Google Calendar.' : link === 'off' ? 'The script refused that key.'
+    : link === 'slow' ? 'The script didn’t answer. Check that it is deployed with access for Anyone.'
+      : gcal.sample ? '' : `Connected, ${gcal.cals.length} calendars. Updated ${clock(nowIn(new Date(gcal.at)).N)}.`
+
+  return <>
+    <h2>Settings</h2>
+    <h3>Weather</h3>
+    {prefs.place && <p>{prefs.place.name}{!b.weather(b.T) && <span className="q">, no forecast yet</span>}</p>}
+    <form onSubmit={(e) => void town(e)}>
+      <div className="row"><Field label={prefs.place ? 'Change town' : 'Town or ZIP code'}><input name="town" autoComplete="off" /></Field><button>Find</button></div>
+    </form>
+    <div aria-live="polite">
+      {Array.isArray(found) && found.map((p) => <button key={p.lat + ',' + p.lon} className="pick" onClick={() => choose(p)}>{p.name}</button>)}
+      {found === 'none' && <p className="q">No town by that name.</p>}
+      {found === 'failed' && <p className="q">Couldn’t look that up. Try again in a minute.</p>}
+    </div>
+    <p className="q" style={{ fontSize: 15, marginTop: 10 }}>Forecasts by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>.</p>
+
+    <h3>Google Calendar</h3>
+    {conn && <p role="status">{said}</p>}
+    {conn && link !== 'off' ? (
+      <div className="act"><button onClick={() => void syncGoogle(true)}>Refresh now</button><button onClick={disconnect}>Disconnect</button></div>
+    ) : (
+      <form onSubmit={connect}>
+        <Field label="Script address"><input name="url" type="url" autoComplete="off" defaultValue={conn?.url} required /></Field>
+        <Field label="Key"><input name="key" type="password" autoComplete="off" required /></Field>
+        {bad && <p role="alert">{bad}</p>}
+        <p className="q" style={{ fontSize: 15 }}>Both stay on this device. <a href="https://github.com/xSunnyyy/sunup#google-calendar" target="_blank" rel="noreferrer">How to set it up</a>.</p>
+        <div className="act"><button className="ok">Connect</button></div>
+      </form>
+    )}
+    <div className="act" style={{ marginTop: 20 }}><Close /></div>
+  </>
+}

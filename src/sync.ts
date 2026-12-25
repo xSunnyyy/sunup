@@ -1,0 +1,65 @@
+// Weather and Google Calendar. Both keep the last good answer on the page while they ask again.
+import { nowIn, plus } from './logic/dates'
+import { norm, type RawEvent } from './logic/google'
+import type { GCal, Place } from './logic/types'
+import { readForecast } from './logic/weather'
+import { get, patch } from './store'
+
+const HOUR = 36e5
+// By value: another tab saving makes these new objects.
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const asked = { weather: 0, google: 0 }
+
+async function json(url: string, init?: RequestInit): Promise<unknown> {
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(60e3) })
+  if (!r.ok) throw new Error(`${r.status}`)
+  return r.json()
+}
+
+export async function findPlace(q: string): Promise<Place[]> {
+  const r = await json('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({ name: q, count: '5', language: 'en' })) as
+    { results?: { name: string; admin1?: string; country_code?: string; latitude: number; longitude: number }[] }
+  return (r.results ?? []).map((x) => ({ name: [x.name, x.admin1, x.country_code].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude }))
+}
+
+/** At most once an hour, or every ten minutes while it is failing. */
+export async function syncWeather(force = false) {
+  const { prefs: { place }, feeds } = get(), now = Date.now()
+  if (!place || (!force && (now - (feeds.weather?.at ?? 0) < HOUR || now - asked.weather < HOUR / 6))) return
+  asked.weather = now
+  try {
+    const r = await json('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+      latitude: `${place.lat}`, longitude: `${place.lon}`, timezone: 'America/New_York', forecast_days: '14',
+      temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', precipitation_unit: 'inch',
+      daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,wind_gusts_10m_max,weather_code',
+      hourly: 'precipitation_probability,weather_code',
+    }))
+    if (!same(get().prefs.place, place)) return // The town was changed while this was on its way.
+    patch({ feeds: { ...get().feeds, weather: readForecast(r as Parameters<typeof readForecast>[0], now) } })
+  } catch { /* The last forecast stays. A day it does not cover shows none. */ }
+}
+
+/** Every five minutes while the page is open. */
+export async function syncGoogle(force = false) {
+  const { conn, link } = get(), now = Date.now()
+  if (!conn || link === 'busy' || (!force && (link === 'off' || now - asked.google < HOUR / 12))) return
+  asked.google = now
+  patch({ link: 'busy' })
+  try {
+    // text/plain, because Apps Script cannot answer the check a browser sends before a JSON request.
+    const r = await json(conn.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: conn.key }) }) as
+      { error?: string; cals?: { id: string; name: string; bad?: boolean; events?: RawEvent[] }[] }
+    if (!same(get().conn, conn)) return
+    if (r.error === 'key') return patch({ link: 'off' })
+    if (!Array.isArray(r.cals)) throw new Error(r.error)
+    const { T } = nowIn(), was = get().gcal
+    const gcal: GCal = {
+      at: now, from: plus(T, -7), to: plus(T, 90), bad: r.cals.filter((c) => c.bad).length,
+      cals: r.cals.map(({ id, name }) => ({ id, name })),
+      ev: r.cals.flatMap((c) => (c.bad ? was.ev.filter((e) => e.cal === c.id) : (c.events ?? []).map((e) => norm(e, c.id)).filter((e) => e != null))),
+    }
+    patch({ gcal, link: '' })
+  } catch {
+    if (same(get().conn, conn)) patch({ link: 'slow' })
+  }
+}

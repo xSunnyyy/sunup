@@ -3,11 +3,12 @@ import type { Board } from './logic/board'
 import type { Item, Kind } from './logic/types'
 
 export type Dlg =
-  | { is: 'edit'; id: string | null; kind: Kind; at?: number }
+  | { is: 'edit'; id: string | null; kind: Kind; at?: number; on?: string }
   | { is: 'plan'; from: number; to: number }
   | { is: 'peek'; id: string }
   | { is: 'search' }
   | { is: 'cals' }
+  | { is: 'settings' }
 
 export interface App {
   b: Board
@@ -18,8 +19,8 @@ export interface App {
   setWk: (s: string) => void
   show: (s: string) => void
   open: (d: Dlg | null) => void
-  /** Opens whatever this id is: an item to edit or a calendar event to look at. */
-  openId: (id: string) => void
+  /** Opens whatever this id is: an item to edit or a calendar event to look at. `on` is the due date of a repeating bill. */
+  openId: (id: string, on?: string) => void
   /** Saves, then offers to undo. False when the browser refused to save. */
   commit: (changes: [string, Item | null][], message: string) => boolean
   toast: (text: string, undo?: () => void) => void

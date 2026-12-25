@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useApp, useWidth, vars } from '../app'
 import { quarter, type Timed } from '../logic/board'
-import { clock, fmt, plus, short, span, usd } from '../logic/dates'
+import { clock, fmt, plus, short, span } from '../logic/dates'
 import { MKT } from '../logic/market'
 import { useStore } from '../store'
 
@@ -35,28 +35,46 @@ export function Day() {
   const R = hi - lo, px = W / R
   const at = (s: number, d: number, more = {}) => vars({ '--s': (s - lo) / R, '--d': d / R, ...more })
 
+  const lay = lanes(ev), up = new Map<Timed, { row: number; right: boolean; at: number }>()
+  const tall = (k: number) => (k > 1 ? Math.max(26, Math.floor((84 - 4 * (k - 1)) / k)) : 80)
   // An event too narrow for its name carries the name above it, on the lowest free row.
-  const lay = lanes(ev), up = new Map<Timed, { row: number; right: boolean }>(), taken: [number, number, number][] = []
-  if (!small) for (const e of [...ev].reverse()) {
-    if (lay.get(e)![1] > 1 || e.dur * px >= e.name.length * 3.4 + 34 || e.dur * px >= 104) continue
-    const x = (e.time - lo + e.dur / 2) * px, w = e.name.length * 8.4 + 14, right = x + w > W, a = right ? x - w : x
-    let row = 0
-    while (row < 2 && taken.some((t) => t[2] === row && a < t[1] && a + w > t[0])) row++
-    taken.push([a, a + w, row])
-    up.set(e, { row, right })
+  const narrow = (e: Timed) => {
+    const w = e.dur * px, k = lay.get(e)![1]
+    if (k === 1) return w < e.name.length * 3.4 + 34 && w < 104
+    const lines = Math.floor(tall(k) / 18), word = Math.max(...e.name.split(' ').map((x) => x.length))
+    return w - 26 < Math.max(word, e.name.length / lines * (lines > 1 ? 1.25 : 1)) * 8.6
   }
+  const taken: { a: number; z: number; x: number; row: number }[] = []
+  if (!small && W) for (const e of [...ev].reverse()) if (narrow(e)) {
+    const over = ev.filter((o) => lay.get(o)![0] < lay.get(e)![0] && o.time < e.time + e.dur && o.time + o.dur > e.time)
+    const w = e.name.length * 8.4 + 14, rows = Array.from({ length: taken.length + 1 }, (_, i) => i)
+    const spots = [0.5, 0.85, 0.15].map((at) => {
+      const x = (e.time - lo + e.dur * at) * px, right = x + w > W, a = right ? x - w : x - 6, z = right ? x + 6 : x + w
+      const clear = (row: number) => !taken.some((t) => t.row === row && a < t.z && z > t.a)
+      // A stem may not run through another name, nor another stem through this one.
+      const clean = (row: number) => clear(row) && !taken.some((t) => (t.row > row && t.x > a && t.x < z) || (t.row < row && x > t.a && x < t.z))
+      const row = rows.find(clean), hidden = over.some((o) => e.time + e.dur * at >= o.time && e.time + e.dur * at <= o.time + o.dur)
+      // Best: nothing crossed. Then: rising from a part of the event that nothing above it covers.
+      return { at, x, a, z, right, row: row ?? rows.find(clear)!, cost: (row == null ? 2 : 0) + (hidden ? 1 : 0) }
+    })
+    const best = spots.reduce((p, q) => (q.cost < p.cost ? q : p))
+    taken.push(best)
+    up.set(e, best)
+  }
+  // The line has room for three rows of names. More push it down.
+  const extra = Math.max(0, ...taken.map((t) => t.row - 2)) * 23
 
   const out: [number, ReactNode][] = [], was: string[] = []
   for (const e of ev) {
     const [l, k] = lay.get(e)!, end = e.time + e.dur, past = sel < T || (isT && end <= N), u = up.get(e)
     if (small && past && isT) { was.push(e.name); continue }
-    const h = k > 1 ? Math.max(26, Math.floor((84 - 4 * (k - 1)) / k)) : 80
+    const h = tall(k)
     const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', u?.right && 'ra'].filter(Boolean).join(' ')
     out.push([e.time, (
-      <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': [9, 32, 55][u.row] + 'px' }) })}>
+      <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
         <button data-ed={e.id} onClick={() => openId(e.id)} title={e.name} aria-label={`${e.name}, ${clock(e.from)} to ${clock(e.until)}`} style={{ fontStretch: Math.max(82, Math.min(118, 76 + e.dur * 18)) + '%' }}>
           {k === 1 && e.kind !== 'task' && <><span className="fl l" /><span className="fl r" /></>}
-          <span className="n">{!small && k > 1 && e.dur * px < 64 ? '' : e.name}</span>
+          <span className="n">{e.name}</span>
           <span className="t">{short(e.from)} to {clock(e.until)}</span>
         </button>
       </li>
@@ -83,14 +101,16 @@ export function Day() {
         {!isT && <button className="lk" onClick={() => show(T)}>Back to today</button>}
         {gcal.cals.length > 0 && <button className="lk cals" onClick={() => open({ is: 'cals' })}>Calendars</button>}
       </div>
-      <ol id="line" ref={line}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
+      <ol id="line" ref={line} style={extra ? { marginTop: extra } : undefined}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
       <div id="also">
         {b.whole(sel).map((e) => <button key={e.id} data-ed={e.id} onClick={() => openId(e.id)}>{e.name}</button>)}
-        {b.billsOn(sel).map((x) => <button key={x.id} className="beet" data-ed={x.id} onClick={() => openId(x.id)}>{x.name} {x.auto ? 'on autopay' : 'due'}{x.amount != null && ', ' + usd(x.amount)}</button>)}
+        {b.billsOn(sel).map((x) => <button key={x.id} className="beet" data-ed={x.id} onClick={() => openId(x.id, sel)}>{x.name} {x.auto ? 'on autopay' : 'due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</button>)}
         {b.isPayday(sel) && <span>Payday</span>}
         {MKT[sel] && <span className="q">{MKT[sel]}</span>}
         {isT && MKT[plus(T, 1)] && <span className="q">Tomorrow: {MKT[plus(T, 1)]}</span>}
         {!isT && b.weather(sel) && <span className="q">{b.weather(sel)}</span>}
+        {b.wet(sel) && <span>{b.wet(sel)}</span>}
+        {gcal.to && (sel > gcal.to || sel < gcal.from!) && <span className="q">Google Calendar isn’t loaded for this day</span>}
         {isT && b.down.length > 0 && <span className="beet">Homelab down: {b.down.join(', ')}</span>}
       </div>
     </section>

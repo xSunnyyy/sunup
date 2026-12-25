@@ -23,6 +23,11 @@ export interface Item {
   auto?: boolean
   /** Due date -> the day it was marked paid. */
   paid?: Record<string, string>
+  /** Repeating bill: dates taken out of the series, and the last day it runs. */
+  skip?: string[]
+  until?: string | null
+  /** Payday: paid on the previous business day when it lands on a weekend or bank holiday. */
+  early?: boolean
   at?: number
   sample?: boolean
 }
@@ -43,11 +48,15 @@ export interface GEvent {
   join?: string
 }
 export interface Calendar { id: string; name: string }
-export interface GCal { at: number; cals: Calendar[]; ev: GEvent[]; sample?: boolean }
+export interface GCal { at: number; cals: Calendar[]; ev: GEvent[]; bad?: number; from?: string; to?: string; sample?: boolean }
 
 export interface WeatherDay { hi: number; lo: number; p: number; gust: number; type?: string; heavy?: boolean }
+export interface Place { name: string; lat: number; lon: number }
+/** `hush` hides amounts. */
+export interface Prefs { place?: Place; hush?: boolean }
 export interface Feeds {
-  weather?: { days: Record<string, WeatherDay> }
+  /** `hours` holds each hour's chance of rain and its weather code. */
+  weather?: { at?: number; days: Record<string, WeatherDay>; hours?: Record<string, { p: number[]; c: number[] }> }
   homelab?: { updated: string; down: string[] }
   sample?: boolean
 }

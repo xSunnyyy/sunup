@@ -4,6 +4,7 @@ import { makeBoard } from './logic/board'
 import { clock, nowIn, rel } from './logic/dates'
 import { nextOf } from './logic/repeat'
 import { item, put, restore, useStore } from './store'
+import { syncGoogle, syncWeather } from './sync'
 import { Day } from './ui/Day'
 import { Dialogs } from './ui/Dialogs'
 import { Dump } from './ui/Dump'
@@ -26,8 +27,10 @@ function useNow() {
 }
 
 export function App() {
-  const { items, gcal, feeds, hide } = useStore(), { T, N } = useNow(), small = useMedia('(max-width:1099px)')
-  const b = useMemo(() => makeBoard({ items, G: gcal, feeds, hide, T, N }), [items, gcal, feeds, hide, T, N])
+  const { items, gcal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(), small = useMedia('(max-width:1099px)')
+  const b = useMemo(() => makeBoard({ items, G: gcal, feeds, hide, T, N, hush: prefs.hush }), [items, gcal, feeds, hide, T, N, prefs.hush])
+  // The clock ticks each minute; each of these decides for itself whether it is time.
+  useEffect(() => { void syncWeather(); void syncGoogle() }, [N, prefs.place, conn])
   // Null means "today", so an open page moves on by itself at midnight.
   const [day, setDay] = useState<string | null>(null), [week, setWeek] = useState<string | null>(null)
   const [dlg, open] = useState<Dlg | null>(null)
@@ -49,9 +52,9 @@ export function App() {
       const n = (Date.parse(s) - Date.parse(wk)) / 864e5
       if (n < 0 || n > 6) setWeek(s === T ? null : s)
     },
-    openId(id) {
+    openId(id, on) {
       const v = item(id)
-      if (v) open({ is: 'edit', id, kind: v.kind })
+      if (v) open({ is: 'edit', id, kind: v.kind, on: v.kind === 'bill' ? on ?? b.comingUp(id) : undefined })
       else open({ is: 'peek', id })
     },
     commit(changes, message) {
@@ -104,6 +107,7 @@ export function App() {
         <div><Todo /><Week /></div>
         <div><Money /><Notes /></div>
       </main>
+      <footer><button className="lk" onClick={() => open({ is: 'settings' })}>Settings</button></footer>
       <Dialogs dlg={dlg} />
       <div role="status">
         {note && <div id="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { const u = note.undo!; setNote(null); u() }}>Undo</button>}</div>}

@@ -143,3 +143,9 @@ dialog .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{wi
 
 /* Added: a 44 px tap area around the 26 px checkbox, which looks the same. */
 .li input{position:relative}.li input::after{content:"";position:absolute;inset:-11.5px}
+
+/* Added: the stem of a name can leave its event off center, to miss the one above it. */
+.ev.up .n{left:var(--c,50%)}.ev.up.ra .n{left:auto;right:calc(100% - var(--c,50%))}.ev.up button::after{left:var(--c,50%)}
+/* Added: settings. */
+dialog h3{font-size:18px;font-weight:650;margin:20px 0 6px}dialog .row{display:flex;gap:10px;align-items:end}dialog .row label{flex:1}dialog .row button{font-weight:600;padding:0 6px;min-height:48px}dialog h3+form{grid-template-columns:1fr}
+footer{padding:0 var(--pad) 24px}dialog p a{color:inherit}

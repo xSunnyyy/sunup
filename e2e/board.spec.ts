@@ -86,13 +86,17 @@ test('edits, pays and deletes, each with undo', async ({ page }) => {
   await money.getByRole('button', { name: /^Car insurance/ }).first().click()
   await page.getByLabel('Amount').fill('$1,142.50')
   await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: /^Just this one/ }).click()
   await expect(money).toContainText('$1,142.50')
-  await money.getByRole('button', { name: /^Car insurance/ }).first().click()
-  await page.getByRole('button', { name: 'Delete all' }).click()
+  await page.locator('summary', { hasText: 'After payday' }).click()
+  await expect(money.locator('details')).toContainText('$142')
+  await money.getByRole('button', { name: /^Internet/ }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: /^This and later ones/ }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(money).not.toContainText('Car insurance')
+  await expect(money).not.toContainText('Internet')
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(money).toContainText('Car insurance')
+  await expect(money).toContainText('Internet')
 })
 
 test('returns a moved repeat to its own pattern and time', async ({ page }) => {
@@ -152,4 +156,76 @@ test('fits the width and gives every control a 44 px target', async ({ page }) =
 test('keeps tabular numerals in the built page', async ({ page }) => {
   await start(page)
   expect(await page.evaluate(() => getComputedStyle(document.body).fontVariantNumeric)).toBe('tabular-nums')
+})
+
+const URL_ = 'https://script.google.com/macros/s/AKfyc_test-1/exec'
+async function connect(page: Page, reply: (key: string) => unknown) {
+  await page.route(URL_, (r) => r.fulfill({ json: reply(JSON.parse(r.request().postData()!).key), headers: { 'access-control-allow-origin': '*' } }))
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByLabel('Script address').fill(URL_)
+  await page.getByLabel('Key').fill('k1')
+  await page.getByRole('button', { name: 'Connect' }).click()
+}
+test('reads Google Calendar through the script, then says when it is out of date', async ({ page }) => {
+  await start(page, true)
+  let up = true
+  await connect(page, (key) => (up && key === 'k1' ? { cals: [
+    { id: 'me', name: 'Me', events: [{ id: '1', summary: 'Dentist <i>', start: { dateTime: '2026-12-25T18:00:00Z' }, end: { dateTime: '2026-12-25T19:00:00Z' }, htmlLink: 'javascript:alert(1)', join: 'https://meet.google.com/x' }] },
+    { id: 'old', name: 'Old', bad: true },
+  ] } : { error: 'failed' }))
+  await expect(page.getByRole('dialog')).toContainText('Connected, 2 calendars. Updated 10:20 am.')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('#stat')).toContainText('One calendar couldn’t be read')
+  await page.locator('#line').getByRole('button', { name: 'Dentist <i>, 1 pm to 2 pm' }).click()
+  await expect(page.getByRole('link', { name: 'Join the call' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open in Google' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  up = false
+  await page.clock.runFor(50 * 60_000)
+  await expect(page.locator('#stat')).toContainText('Calendar last updated 10:20 am. Retry')
+  await expect(page.locator('#line')).toContainText('Dentist <i>')
+})
+test('says when the key is wrong', async ({ page }) => {
+  await start(page, true)
+  await connect(page, () => ({ error: 'key' }))
+  await expect(page.getByRole('dialog')).toContainText('The script refused that key.')
+})
+test('sets a town and keeps its forecast when the examples go', async ({ page }) => {
+  await start(page)
+  const day = '2026-12-25', p = Array(24).fill(0)
+  p[15] = 80
+  await page.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ json: { results: [{ name: 'Springfield', admin1: 'Vermont', country_code: 'US', latitude: 43, longitude: -72 }] } }))
+  await page.route('https://api.open-meteo.com/**', (r) => r.fulfill({ json: {
+    daily: { time: [day], temperature_2m_max: [51], temperature_2m_min: [40], precipitation_probability_max: [80], precipitation_sum: [0.1], snowfall_sum: [0], wind_gusts_10m_max: [10], weather_code: [61] },
+    hourly: { time: p.map((_, i) => `${day}T${String(i).padStart(2, '0')}:00`), precipitation_probability: p, weather_code: Array(24).fill(61) },
+  } }))
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByLabel('Town or ZIP code').fill('springfield')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Springfield, Vermont, US' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('#wx')).toHaveText('51° / 40°, rain likely')
+  await expect(page.locator('#also')).toContainText('Rain likely at 3 pm, during Airport pickup')
+  await page.getByRole('button', { name: 'Clear them' }).click()
+  await expect(page.locator('#wx')).toHaveText('51° / 40°, rain likely')
+})
+test('hides amounts everywhere, and remembers', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Hide amounts' }).click()
+  await page.reload()
+  expect(await page.locator('#root').innerText()).not.toMatch(/\$\d/)
+  await page.getByRole('button', { name: 'Show amounts' }).click()
+  await expect(page.locator('#money')).toContainText('$264.20')
+})
+test('shows the name of every overlapping event', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('standup at 3:15pm for 15 min\nairport pickup 3-4pm\nschool run 3:30-4:30pm\none on one 3:30-4pm\nreview 3-3:30pm')
+  await box(page).press('Enter')
+  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#line .ev')].filter((e) => {
+    const n = e.querySelector<HTMLElement>('.n')!, b = e.querySelector('button')!
+    return !n.offsetHeight || n.scrollHeight > n.clientHeight + 1 || (!e.classList.contains('up') && n.offsetHeight > b.offsetHeight)
+  }).map((e) => e.textContent))
+  expect(cut).toEqual([])
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('#line .ev.up .n')].map((e) => e.getBoundingClientRect().toJSON()))
+  for (const a of boxes) for (const b of boxes) if (a !== b) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false)
 })

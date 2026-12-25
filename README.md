@@ -9,4 +9,24 @@ npm test
 npm run e2e
 ```
 
+## Google Calendar
+
+A small script runs as you and reads your calendars. It answers only requests that carry its key.
+
+1. Open [script.new](https://script.new) and name the project.
+2. Replace everything in `Code.gs` with `apps-script/Code.gs` from this repo.
+3. In Project Settings, turn on "Show appsscript.json manifest file". Back in the editor, replace that file with `apps-script/appsscript.json`. Save both.
+4. Pick `newKey` in the toolbar and press Run. Google warns that the app is unverified, because it is yours: choose Advanced, then "Go to". Allow it to see your calendars.
+5. Copy the key from the execution log.
+6. Choose Deploy, New deployment, Web app. Execute as **Me**, access **Anyone**. Copy the address ending in `/exec`.
+7. On the board, open Settings at the foot of the page and paste the address and the key. Repeat this step on each device.
+
+If the key gets out, run `newKey` again. That locks out every device until you enter the new one. After changing the script, use Deploy, Manage deployments, Edit, New version, so the address stays the same.
+
+## Market dates
+
+Each December, copy `src/market/2027.json` to the next year and replace the dates from the pages listed in it.
+
+## Deploys
+
 Vercel deploys every push to `main` and runs the logic tests first. Data is saved only in the browser for now.

@@ -3,7 +3,10 @@ import { useApp, type Dlg } from '../app'
 import { LABEL } from '../logic/board'
 import { D, clock, diff, fmt, pad, plus, span } from '../logic/dates'
 import type { Item, Kind, Repeat } from '../logic/types'
+import { dropLater, dropOne, editLater, editOne } from '../logic/series'
 import { item, newId, setHide, useStore } from '../store'
+import { syncGoogle } from '../sync'
+import { Settings } from './Settings'
 
 export function Dialogs({ dlg }: { dlg: Dlg | null }) {
   const { open } = useApp(), ref = useRef<HTMLDialogElement>(null)
@@ -13,7 +16,7 @@ export function Dialogs({ dlg }: { dlg: Dlg | null }) {
     else if (!el.open) el.showModal()
     else el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
   }, [dlg])
-  const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', search: 'Search', cals: 'Calendars' }[dlg.is]
+  const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', search: 'Search', cals: 'Calendars', settings: 'Settings' }[dlg.is]
   return (
     <dialog id="ed" ref={ref} aria-label={label} onClose={() => open(null)}>
       {dlg?.is === 'edit' && <Edit key={dlg.id ?? dlg.kind} {...dlg} />}
@@ -21,27 +24,36 @@ export function Dialogs({ dlg }: { dlg: Dlg | null }) {
       {dlg?.is === 'peek' && <Peek id={dlg.id} />}
       {dlg?.is === 'search' && <Search />}
       {dlg?.is === 'cals' && <Cals />}
+      {dlg?.is === 'settings' && <Settings />}
     </dialog>
   )
 }
 
-const Close = ({ children = 'Close' }: { children?: string }) => {
+export const Close = ({ children = 'Close' }: { children?: string }) => {
   const { open } = useApp()
   return <button type="button" className={children === 'Close' ? 'ok' : undefined} onClick={() => open(null)}>{children}</button>
 }
-const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) => <label className={wide ? 'w' : undefined}>{label}{children}</label>
+export const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) => <label className={wide ? 'w' : undefined}>{label}{children}</label>
 
 const REPEATS: [Repeat, string][] = [['', 'Never'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['semimonthly', '15th and last day'], ['monthly', 'Every month'], ['yearly', 'Every year']]
 const NAME: Record<Kind, string> = { event: 'event', task: 'task', bill: 'bill', note: 'note', payday: 'payday' }
 const hm = (h?: number | null) => { if (h == null) return ''; const m = Math.round(h * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60) }
 
-function Edit({ id, kind: k, at }: { id: string | null; kind: Kind; at?: number }) {
+function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: number; on?: string }) {
   const { b, sel, open, show, commit } = useApp()
   // Read once: a change arriving from another tab must not alter the form being typed in.
   const [old] = useState(() => (id ? item(id) : undefined))
-  const v: Item = old ?? { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
+  // One date of a repeating bill. Saving or deleting it asks how far the change goes.
+  const due = k === 'bill' && old?.repeat ? on : undefined
+  const [ask, setAsk] = useState<Item | 'delete' | null>(null)
+  const v: Item = old ? { ...old, date: due ?? old.date } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
   const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday'
 
+  function finish(x: Item | 'delete', all: boolean) {
+    const args = [id!, old!, due!] as const, y = newId()
+    const ok = x === 'delete' ? commit((all ? dropLater : dropOne)(...args), 'Deleted') : commit((all ? editLater : editOne)(...args, x, y), 'Saved')
+    if (ok) open(null)
+  }
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget, data = new FormData(form), get = (n: string) => (data.has(n) ? String(data.get(n)) : undefined)
@@ -52,7 +64,7 @@ function Edit({ id, kind: k, at }: { id: string | null; kind: Kind; at?: number 
     if (k !== 'note') {
       const date = x.date = get('date')!
       x.repeat = get('repeat') as Repeat
-      x.dom = x.repeat === 'monthly' ? (old?.date === date && old.dom) || D(date).getUTCDate() : null
+      x.dom = x.repeat === 'monthly' ? (v.date === date && old?.dom) || D(date).getUTCDate() : null
       if (old && (old.date !== date || !x.repeat)) { x.anchor = null; x.was = null }
       if (k === 'event' && old?.last) {
         // Moving the first day moves the last one with it, unless that was changed too.
@@ -63,13 +75,26 @@ function Edit({ id, kind: k, at }: { id: string | null; kind: Kind; at?: number 
     if (timed) { const t = get('time'); x.time = t ? +t.slice(0, 2) + +t.slice(3) / 60 : null; x.dur = +get('dur')! }
     if (cash) { const a = parseFloat(get('amount')!.replace(/[$,\s]/g, '')); x.amount = isFinite(a) && a >= 0 ? a : null }
     if (k === 'bill') { x.auto = data.has('auto'); x.paid = x.paid ?? {} }
+    if (k === 'payday') x.early = data.has('early')
+    if (due) {
+      if (x.repeat !== old!.repeat) return finish(x, true) // A new pattern can only mean from here on.
+      if (x.name === v.name && x.date === due && x.amount === (v.amount ?? null) && x.auto === !!v.auto) return open(null)
+      return setAsk(x)
+    }
     if (x.kind === 'task' && !x.date) x.date = b.T
     if (!commit([[id ?? (k === 'payday' ? 'payday' : newId()), x]], 'Saved')) return
     open(null)
     if (x.date && (x.kind === 'event' || (x.kind === 'task' && x.time != null))) show(x.date)
   }
-  return (
-    <form onSubmit={save}>
+  return <>
+    {ask && <>
+      <h2>{ask === 'delete' ? 'Delete' : 'Change'} {v.name}</h2>
+      <p className="q" style={{ margin: '4px 0 12px' }}>It repeats. How far should this go?</p>
+      <button className="pick" autoFocus onClick={() => finish(ask, false)}>Just this one<small>Due {b.rel(due!)}</small></button>
+      <button className="pick" onClick={() => finish(ask, true)}>This and later ones<small>Earlier ones stay as they are</small></button>
+      <div className="act" style={{ marginTop: 12 }}><button type="button" onClick={() => setAsk(null)}>Back</button></div>
+    </>}
+    <form onSubmit={save} hidden={!!ask}>
       <h2 className="w">{id ? 'Edit' : 'Add'} {NAME[k]}</h2>
       {k === 'note' && <Field label="Note" wide><textarea name="name" rows={6} defaultValue={v.name} /></Field>}
       {k !== 'note' && k !== 'payday' && <Field label="Name" wide><input name="name" defaultValue={v.name} autoComplete="off" /></Field>}
@@ -83,13 +108,14 @@ function Edit({ id, kind: k, at }: { id: string | null; kind: Kind; at?: number 
       {cash && <Field label={k === 'bill' ? 'Amount' : 'Take-home pay'}><input name="amount" inputMode="decimal" placeholder="Optional" defaultValue={v.amount ?? ''} autoComplete="off" /></Field>}
       {k !== 'note' && <Field label="Repeats"><select name="repeat" defaultValue={v.repeat || ''}>{REPEATS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select></Field>}
       {k === 'bill' && <label className="ck w"><input type="checkbox" name="auto" defaultChecked={!!v.auto} /> On autopay</label>}
+      {k === 'payday' && <label className="ck w"><input type="checkbox" name="early" defaultChecked={!!v.early} /> Paid early when it lands on a weekend or bank holiday</label>}
       <div className="act w">
-        {id && <button type="button" onClick={() => { if (commit([[id, null]], 'Deleted')) open(null) }}>Delete{v.repeat && k !== 'task' ? ' all' : ''}</button>}
+        {id && <button type="button" onClick={() => { if (due) setAsk('delete'); else if (commit([[id, null]], 'Deleted')) open(null) }}>Delete{v.repeat && k !== 'task' && !due ? ' all' : ''}</button>}
         <Close>Cancel</Close>
         <button className="ok">Save</button>
       </div>
     </form>
-  )
+  </>
 }
 
 function Plan({ from, to }: { from: number; to: number }) {
@@ -129,11 +155,11 @@ function Peek({ id }: { id: string }) {
 }
 
 function Cals() {
-  const { gcal, hide } = useStore()
+  const { gcal, hide, conn, link } = useStore()
   return <>
     <h2>Calendars to show</h2>
     {gcal.cals.map((c) => <label key={c.id} className="ck"><input type="checkbox" checked={!hide[c.id]} onChange={(e) => setHide(c.id, !e.target.checked)} /><span>{c.name}</span></label>)}
-    <div className="act" style={{ marginTop: 10 }}><Close /></div>
+    <div className="act" style={{ marginTop: 10 }}>{conn && <button className="lk" onClick={() => void syncGoogle(true)}>{link === 'busy' ? 'Refreshing' : 'Refresh now'}</button>}<Close /></div>
   </>
 }
 

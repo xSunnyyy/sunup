@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { nowIn } from './logic/dates'
-import type { Feeds, GCal, Item, Items } from './logic/types'
+import type { Feeds, GCal, Item, Items, Prefs } from './logic/types'
 import { sample } from './sample'
 
 // Same keys as the prototype, so its saved data opens here.
@@ -14,7 +14,13 @@ export const local = {
   },
 }
 
-export interface State { items: Items; gcal: GCal; feeds: Feeds; hide: Record<string, true>; mode: 'light' | 'dark' }
+export interface State { items: Items; gcal: GCal; feeds: Feeds; hide: Record<string, true>; mode: 'light' | 'dark'
+  prefs: Prefs
+  /** Where the Apps Script is, and the key it asks for. Kept on this device only. */
+  conn: { url: string; key: string } | null
+  /** How the last calendar request went: fine, under way, key refused, or no answer. */
+  link: '' | 'busy' | 'off' | 'slow'
+}
 export type Undo = { id: string; was: Item | null }[]
 
 const noCal: GCal = { at: 0, cals: [], ev: [] }
@@ -23,6 +29,9 @@ const load = (): State => ({
   gcal: local.get('gcal', noCal),
   feeds: local.get<Feeds>('feeds', {}),
   hide: local.get('hide', {}),
+  prefs: local.get('prefs', {}),
+  conn: local.get<State['conn']>('conn', null),
+  link: '',
   mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light',
 })
 
@@ -37,7 +46,15 @@ let state = load()
 const subs = new Set<() => void>()
 const emit = (next: Partial<State>) => { state = { ...state, ...next }; subs.forEach((f) => f()) }
 // Another tab saved something.
-addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== 'mb-draft') emit(load()) })
+addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== 'mb-draft') emit({ ...load(), link: state.link }) })
+
+export const get = () => state
+/** Changes settings or feeds, and saves everything but the passing state of the link. */
+export function patch(next: Partial<Pick<State, 'gcal' | 'feeds' | 'prefs' | 'conn' | 'link'>>) {
+  for (const [k, v] of Object.entries(next)) if (k !== 'link') local.set(k, v)
+  emit(next)
+}
+export const disconnect = () => patch({ conn: null, link: '', gcal: noCal })
 
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => state)
 
@@ -69,8 +86,8 @@ export function clearSamples(): (() => void) | null {
   const { gcal, feeds } = state
   const back = put(Object.entries(state.items).filter(([, v]) => v.sample).map(([id]) => [id, null]))
   if (!back) return null
-  const feed = (g: GCal, f: Feeds) => { local.set('gcal', g); local.set('feeds', f); emit({ gcal: g, feeds: f }) }
-  feed(gcal.sample ? noCal : gcal, feeds.sample ? {} : feeds)
-  return () => { restore(back); feed(gcal, feeds) }
+  // A forecast with a time on it is a real one.
+  patch({ gcal: gcal.sample ? noCal : gcal, feeds: feeds.sample ? { weather: feeds.weather?.at ? feeds.weather : undefined } : feeds })
+  return () => { restore(back); patch({ gcal, feeds }) }
 }
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)

@@ -1,7 +1,7 @@
 import { D, daysIn, diff, plus } from './dates'
 import type { Item } from './types'
 
-export type Rule = Pick<Item, 'repeat' | 'dom' | 'anchor'> & { date: string }
+export type Rule = Pick<Item, 'repeat' | 'dom' | 'anchor' | 'skip' | 'until'> & { date: string }
 
 /** The repeat pattern alone, ignoring where it starts. */
 export function fits(it: Rule, s: string): boolean {
@@ -19,7 +19,8 @@ export function fits(it: Rule, s: string): boolean {
   return false
 }
 /** Does this item fall on this day? */
-export const hits = (it: Rule, s: string) => !!it.date && s >= it.date && (s === it.date || fits(it, s))
+export const hits = (it: Rule, s: string) =>
+  !!it.date && s >= it.date && !(it.until && s > it.until) && !it.skip?.includes(s) && (s === it.date || fits(it, s))
 
 /** The first day after `after` that fits the pattern. */
 export function nextOf(it: Rule, after: string): string | null {

@@ -1,5 +1,7 @@
-import { cap, clock, diff, plus, rel as relTo, span, usd } from './dates'
-import { fits, hits, occ } from './repeat'
+import { cap, clock, diff, plus, rel as relTo, span, usd as dollars } from './dates'
+import { paidOn, paidPattern } from './payday'
+import { hits, occ } from './repeat'
+import { falling } from './weather'
 import type { Feeds, GCal, Item, Items, Kind, Row, WeatherDay } from './types'
 
 /** Something with a time, cut to the day it is shown on. */
@@ -37,11 +39,12 @@ export function rough(w?: WeatherDay) {
   return o.join(', ')
 }
 
-export interface Facts { items: Items; G: GCal; feeds: Feeds; hide: Record<string, true>; T: string; N: number }
+export interface Facts { items: Items; G: GCal; feeds: Feeds; hide: Record<string, true>; T: string; N: number; hush?: boolean }
 export type Board = ReturnType<typeof makeBoard>
 
 /** Everything the page says, worked out from what is stored and what time it is. */
-export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
+export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
+  const usd = (n: number) => (hush ? '$•••' : dollars(n))
   const rel = (s: string) => relTo(s, T)
   const rows = Object.entries(items).map(([id, v]) => ({ id, ...v }))
   const all = (k: Kind) => rows.filter((v): v is Row => v.kind === k && !!v.date)
@@ -114,7 +117,7 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
 
   function sortMoney() {
     let end: string | null = null
-    if (payday) for (let i = 1; i <= 62 && !end; i++) if (hits(payday, plus(T, i))) end = plus(T, i)
+    if (payday) for (let i = 1; i <= 62 && !end; i++) if (paidOn(payday, plus(T, i))) end = plus(T, i)
     const stop = end || plus(T, 15), now: BillRow[] = [], after: BillRow[] = []
     for (const b of bills) {
       const paid = b.paid || {}
@@ -132,7 +135,7 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
     let left: number | null = null
     if (payday && end && payday.amount != null) {
       let start = T
-      for (let i = 0; i < 62; i++) if (fits(payday, plus(T, -i))) { start = plus(T, -i); break }
+      for (let i = 0; i < 62; i++) if (paidPattern(payday, plus(T, -i))) { start = plus(T, -i); break }
       left = payday.amount
       for (const b of bills) for (const d of occ(b, b.auto ? start : b.date, plus(end, -1)))
         if (d >= start || !b.paid?.[d]) left -= b.amount || 0
@@ -153,6 +156,18 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
     return `${Math.round(w.hi)}° / ${Math.round(w.lo)}°${r ? ', ' + r : ''}${!r && n ? `. Tomorrow: ${n}` : ''}`
   }
 
+  /** The first event that day with rain or snow likely over it. */
+  function wet(s: string) {
+    const h = feeds.weather?.hours?.[s]
+    if (h) for (const e of timed(s)) {
+      if (e.kind !== 'event') continue
+      for (let i = Math.floor(e.time); i < e.time + e.dur; i++)
+        if ((s > T || (s === T && i + 1 > N && e.time + e.dur > N)) && (h.p[i] ?? 0) >= 50)
+          return `${cap(falling(h.c[i] ?? 0))} likely at ${clock(Math.max(i, e.time))}, during ${e.name}`
+    }
+    return ''
+  }
+
   // ---- the sentence and the one next thing
   function say() {
     if (!rows.length && !G.at) return 'Type whatever is on your mind. It will find its place.'
@@ -166,7 +181,10 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
     } else o.push(timed(T).length ? 'Nothing else on the calendar today.' : 'Nothing on the calendar today.')
     const late = money.un.filter((r) => r.late)
     if (late.length) o.push(late.length > 1 ? `${late.length} bills are overdue.` : `${late[0]!.b.name} is overdue.`)
-    else if (money.sum && money.end) o.push(`${usd(money.sum)} is due before payday.`)
+    else if (money.sum && money.end) {
+      const n = money.un.length
+      o.push(hush ? `${n} bill${n > 1 ? 's are' : ' is'} due before payday.` : `${usd(money.sum)} is due before payday.`)
+    }
     return o.join(' ')
   }
   function minutes(name: string, time: number) {
@@ -178,7 +196,7 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
   function nexts(): Next[] {
     const c: Next[] = []
     for (const r of money.un) if (r.late || (r.d === T && !r.b.auto))
-      c.push({ key: 'b:' + r.b.id + r.d, id: r.b.id, on: r.d, name: 'Pay ' + r.b.name, why: (r.b.amount != null ? usd(r.b.amount) + ', ' : '') + (r.late ? lateBy(r.d) : 'due today'), ok: 'Paid' })
+      c.push({ key: 'b:' + r.b.id + r.d, id: r.b.id, on: r.d, name: 'Pay ' + r.b.name, why: (r.b.amount != null && !hush ? usd(r.b.amount) + ', ' : '') + (r.late ? lateBy(r.d) : 'due today'), ok: 'Paid' })
     const g = gaps(T, quarter(N), 24)[0], free = g && g[0] - N < 0.3 ? g[1] - g[0] : 0
     for (const t of tasks.now) if (!t.done && (t.time == null || t.date < T || t.time <= N + 0.25)) {
       const set = t.time != null && t.date === T
@@ -194,7 +212,7 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
     if (p.kind === 'note' || !p.date) return 'Goes to notes'
     if (p.kind === 'task') return 'To do ' + rel(p.date) + at + r
     if (p.kind === 'payday') return `Payday ${rel(p.date)}${r}`
-    if (p.kind === 'bill') return `Bill due ${rel(p.date)}${p.amount != null ? ', ' + usd(p.amount) : ''}${r}`
+    if (p.kind === 'bill') return `Bill due ${rel(p.date)}${p.amount != null ? ', ' + dollars(p.amount) : ''}${r}`
     return `${cap(rel(p.date))}${p.last ? ' to ' + rel(p.last) : ''}${at || ', all day'}${r}`
   }
   function clash(p: Item) {
@@ -217,10 +235,12 @@ export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
   }
 
   return {
-    T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, say, nexts, where, clash, search, lateBy, payday,
+    T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, wet, say, usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
     rough: (s: string) => rough(W(s)),
     billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
-    isPayday: (s: string) => !!payday && hits(payday, s),
+    /** The occurrence of a repeating bill that an edit is about when none was picked. */
+    comingUp: (id: string) => { const b = bills.find((x) => x.id === id); return b?.repeat ? occ(b, T, plus(T, 400))[0] ?? b.date : undefined },
+    isPayday: (s: string) => !!payday && paidOn(payday, s),
     /** Untimed to-dos on a day. */
     loose: (s: string) => taskRows.filter((t) => (t.date === s || (!!t.repeat && s > T && hits(t, s))) && !t.done && t.time == null).length,
     down: feeds.homelab && Date.now() - +new Date(feeds.homelab.updated) < 30 * 36e5 ? feeds.homelab.down : [],

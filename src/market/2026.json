@@ -1,0 +1,11 @@
+{
+  "checked": "2026-12-25",
+  "note": "Only the days left when this was made.",
+  "sources": [
+    "https://www.nyse.com/markets/hours-calendars"
+  ],
+  "days": {
+    "2026-12-24": "US markets close early, 1 pm",
+    "2026-12-25": "US markets are closed"
+  }
+}

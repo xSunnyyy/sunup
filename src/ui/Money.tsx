@@ -1,14 +1,15 @@
 import { useApp, useWidth, vars } from '../app'
 import type { BillRow } from '../logic/board'
-import { D, diff, fmt, plus, usd } from '../logic/dates'
+import { D, diff, fmt, plus } from '../logic/dates'
+import { patch, useStore } from '../store'
 import { Fold } from './Fold'
 
 export function Money() {
-  const { b, open, openId, toggle } = useApp(), { T, money: m } = b, n = m.end ? diff(m.end, T) : 0
+  const { b, open, openId, toggle } = useApp(), { T, money: m, usd, hush } = b, { prefs } = useStore(), n = m.end ? diff(m.end, T) : 0
   const row = (r: BillRow) => (
     <li key={r.b.id + r.d} className={'li' + (r.done ? ' done' : '') + (r.late ? ' over' : '')}>
       <input type="checkbox" checked={r.done} onChange={() => toggle(r.b.id, r.d)} aria-label={r.b.name + ' paid'} />
-      <button className="nm" data-ed={r.b.id} onClick={() => openId(r.b.id)}>{r.b.name}<small>{r.done ? 'Paid' : r.late ? b.lateBy(r.d) : 'Due ' + b.rel(r.d) + (r.b.auto ? ', autopay' : '')}</small></button>
+      <button className="nm" data-ed={r.b.id} onClick={() => openId(r.b.id, r.d)}>{r.b.name}<small>{r.done ? 'Paid' : r.late ? b.lateBy(r.d) : 'Due ' + b.rel(r.d) + (r.b.auto ? ', autopay' : '')}</small></button>
       <span className="am">{r.b.amount != null && usd(r.b.amount)}</span>
     </li>
   )
@@ -18,7 +19,8 @@ export function Money() {
       {m.end && <PayLine end={m.end} n={n} rows={m.rows} />}
       <p className="tot">
         <b>{usd(m.sum)}</b>still due{m.end && ` in ${n} day${n > 1 ? 's' : ''}`}{m.blank > 0 && `, plus ${m.blank} with no amount`}.{' '}
-        <button className="lk" onClick={() => (m.end ? openId(b.payday!.id) : open({ is: 'edit', id: null, kind: 'payday' }))}>{m.end ? 'Edit payday' : 'Set your payday'}</button>
+        <button className="lk" style={{ marginRight: 12 }} onClick={() => (m.end ? openId(b.payday!.id) : open({ is: 'edit', id: null, kind: 'payday' }))}>{m.end ? 'Edit payday' : 'Set your payday'}</button>{' '}
+        <button className="lk" onClick={() => patch({ prefs: { ...prefs, hush: !hush } })}>{hush ? 'Show amounts' : 'Hide amounts'}</button>
       </p>
       {m.end && (m.left != null
         ? <p className="tot"><b className={m.left < 0 ? 'beet' : undefined}>{m.left < 0 && '-'}{usd(Math.abs(m.left))}</b>{m.left < 0 ? 'short on' : 'left from'} this paycheck after bills.</p>

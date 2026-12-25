@@ -5,8 +5,8 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 ## Changes to the spec, from Sunny
 - Hosted on **Vercel**, deployed from `main`. This replaces GitHub Pages, Firebase Hosting and the deploy Action.
 - The repo stays public for now. Never commit real items, bills, calendar data or an export.
-- **Firebase is on hold**, so sign-in, sync and the calendar are too. Data lives in this browser's local storage.
-- For Apps Script, try running without a service account key first.
+- **Firebase is on hold**, so sign-in and sync are too. Data lives in this browser's local storage.
+- Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only so far; writing comes after Sunny has tested reading.
 
 ## Stack
 Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a few browser checks. Ask before adding any dependency.
@@ -14,7 +14,8 @@ Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a fe
 - `npm run dev`, `npm test`, `npm run build`
 - `npm run e2e` builds, then runs the browser checks
 - `src/logic/` is pure and tested. `makeBoard` in `board.ts` works out everything the page says.
-- `src/store.ts` is the only place that writes storage.
+- `src/store.ts` is the only place that writes storage. `src/sync.ts` fetches weather and the calendar.
+- `src/market/` has one file of market dates per year. The page warns in December when the next is missing.
 - `src/styles.css` is the prototype's CSS. Its minifying is off on purpose, see `vite.config.ts`.
 
 ## Hard rules
