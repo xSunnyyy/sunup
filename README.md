@@ -23,6 +23,10 @@ A small script runs as you and reads your calendars. It answers only requests th
 
 If the key gets out, run `newKey` again. That locks out every device until you enter the new one. After changing the script, use Deploy, Manage deployments, Edit, New version, so the address stays the same.
 
+## Homelab
+
+`api/homelab.ts` runs on Vercel and asks a public Uptime Kuma status page what is down. In Vercel, open the project's Settings, Environment Variables, and add `STATUS_PAGE` with the page's address, like `https://kuma.example.com/status/board`. Redeploy after changing it. The board shows a line only when something is down or the page does not answer.
+
 ## Backup
 
 Everything but the calendar is saved in one browser. Settings, at the foot of the page, saves it to a file and restores it. The file leaves out the calendar key. Restoring adds to what is there, so it also copies one device to another.

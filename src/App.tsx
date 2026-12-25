@@ -4,7 +4,7 @@ import { makeBoard } from './logic/board'
 import { clock, nowIn, rel } from './logic/dates'
 import { nextOf } from './logic/repeat'
 import { item, put, restore, useStore } from './store'
-import { syncGoogle, syncWeather } from './sync'
+import { syncGoogle, syncHomelab, syncWeather } from './sync'
 import { Day } from './ui/Day'
 import { Dialogs } from './ui/Dialogs'
 import { Dump } from './ui/Dump'
@@ -30,7 +30,7 @@ export function App() {
   const { items, gcal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(), small = useMedia('(max-width:1099px)')
   const b = useMemo(() => makeBoard({ items, G: gcal, feeds, hide, T, N, hush: prefs.hush }), [items, gcal, feeds, hide, T, N, prefs.hush])
   // The clock ticks each minute; each of these decides for itself whether it is time.
-  useEffect(() => { void syncWeather(); void syncGoogle() }, [N, prefs.place, conn])
+  useEffect(() => { void syncWeather(); void syncGoogle(); void syncHomelab() }, [N, prefs.place, conn])
   // Null means "today", so an open page moves on by itself at midnight.
   const [day, setDay] = useState<string | null>(null), [week, setWeek] = useState<string | null>(null)
   const [dlg, open] = useState<Dlg | null>(null)

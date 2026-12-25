@@ -7,6 +7,7 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 - The repo stays public for now. Never commit real items, bills, calendar data or an export.
 - **No Firebase, no sign-in and no device sync**, by choice. Data lives in this browser's local storage, with a backup file saved and restored by hand in Settings.
 - Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only, by choice. Do not add calendar writing.
+- The homelab check is a Vercel function, `api/homelab.ts`, not Apps Script. The status page address is the `STATUS_PAGE` setting in Vercel and must not be committed.
 
 ## Stack
 Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a few browser checks. Ask before adding any dependency.

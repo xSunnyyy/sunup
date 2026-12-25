@@ -57,6 +57,15 @@ export interface Prefs { place?: Place; hush?: boolean }
 export interface Feeds {
   /** `hours` holds each hour's chance of rain and its weather code. */
   weather?: { at?: number; days: Record<string, WeatherDay>; hours?: Record<string, { p: number[]; c: number[] }> }
-  homelab?: { updated: string; down: string[] }
+  homelab?: {
+    /** The last time the status page answered. */
+    updated: string
+    down: string[]
+    /** Since when it has not answered, and how many times in a row. */
+    lost?: { since: string; times: number }
+    /** The last check could not be made at all. */
+    failed?: boolean
+    live?: boolean
+  }
   sample?: boolean
 }

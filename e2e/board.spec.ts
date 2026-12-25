@@ -271,3 +271,21 @@ test('can be installed', async ({ page, request }) => {
   expect(m.display).toBe('standalone')
   for (const i of m.icons) expect((await request.get('/' + i.src)).headers()['content-type']).toBe('image/png')
 })
+test('shows the homelab only when something is wrong', async ({ page }) => {
+  let reply: object = { down: [] }
+  await page.route('**/api/homelab', (r) => r.fulfill({ json: reply }))
+  await start(page, true)
+  const line = page.locator('#also .beet')
+  // One minute at a time: a bigger jump would also run out a request's timeout.
+  const minutes = async (n: number) => { while (n--) { await page.clock.runFor(60_000); await page.waitForTimeout(50) } }
+  await expect(line).toHaveCount(0)
+  reply = { down: ['Plex'] }
+  await minutes(6)
+  await expect(line).toHaveText('Homelab down: Plex')
+  reply = { lost: true }
+  await minutes(8)
+  await expect(line).toHaveText(/^Homelab unreachable since 10:\d\d am$/)
+  reply = { down: [] }
+  await minutes(3)
+  await expect(line).toHaveCount(0)
+})

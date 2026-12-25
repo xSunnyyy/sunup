@@ -1,4 +1,4 @@
-import { cap, clock, diff, plus, rel as relTo, span, usd as dollars } from './dates'
+import { cap, clock, diff, nowIn, plus, rel as relTo, span, usd as dollars } from './dates'
 import { paidOn, paidPattern } from './payday'
 import { hits, occ } from './repeat'
 import { falling } from './weather'
@@ -168,6 +168,16 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     return ''
   }
 
+  /** Nothing when all is well. */
+  function homelab() {
+    const h = feeds.homelab
+    if (!h) return ''
+    const since = (iso: string) => { const t = nowIn(new Date(iso)); return (t.T === T ? '' : rel(t.T) + ' at ') + clock(t.N) }
+    if (h.lost && h.lost.times > 1) return `Homelab unreachable since ${since(h.lost.since)}`
+    if (h.failed && Date.now() - +new Date(h.updated) > 36e5) return `Homelab not checked since ${since(h.updated)}`
+    return h.down.length ? 'Homelab down: ' + h.down.join(', ') : ''
+  }
+
   // ---- the sentence and the one next thing
   function say() {
     if (!rows.length && !G.at) return 'Type whatever is on your mind. It will find its place.'
@@ -243,7 +253,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     isPayday: (s: string) => !!payday && paidOn(payday, s),
     /** Untimed to-dos on a day. */
     loose: (s: string) => taskRows.filter((t) => (t.date === s || (!!t.repeat && s > T && hits(t, s))) && !t.done && t.time == null).length,
-    down: feeds.homelab && Date.now() - +new Date(feeds.homelab.updated) < 30 * 36e5 ? feeds.homelab.down : [],
+    homelab: homelab(),
     sample: rows.some((v) => v.sample) || !!G.sample || !!feeds.sample,
   }
 }

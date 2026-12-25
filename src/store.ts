@@ -89,7 +89,7 @@ export function clearSamples(): (() => void) | null {
   const back = put(Object.entries(state.items).filter(([, v]) => v.sample).map(([id]) => [id, null]))
   if (!back) return null
   // A forecast with a time on it is a real one.
-  patch({ gcal: gcal.sample ? noCal : gcal, feeds: feeds.sample ? { weather: feeds.weather?.at ? feeds.weather : undefined } : feeds })
+  patch({ gcal: gcal.sample ? noCal : gcal, feeds: feeds.sample ? { weather: feeds.weather?.at ? feeds.weather : undefined, homelab: feeds.homelab?.live ? feeds.homelab : undefined } : feeds })
   return () => { restore(back); patch({ gcal, feeds }) }
 }
 export const backupText = () => writeBackup(state, nowIn().T)

@@ -1,14 +1,14 @@
 // Weather and Google Calendar. Both keep the last good answer on the page while they ask again.
 import { nowIn, plus } from './logic/dates'
 import { norm, type RawEvent } from './logic/google'
-import type { GCal, Place } from './logic/types'
+import type { Feeds, GCal, Place } from './logic/types'
 import { readForecast } from './logic/weather'
 import { get, patch } from './store'
 
 const HOUR = 36e5
 // By value: another tab saving makes these new objects.
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const asked = { weather: 0, google: 0 }
+const asked = { weather: 0, google: 0, homelab: 0 }
 
 async function json(url: string, init?: RequestInit): Promise<unknown> {
   const r = await fetch(url, { ...init, signal: AbortSignal.timeout(60e3) })
@@ -37,6 +37,23 @@ export async function syncWeather(force = false) {
     if (!same(get().prefs.place, place)) return // The town was changed while this was on its way.
     patch({ feeds: { ...get().feeds, weather: readForecast(r as Parameters<typeof readForecast>[0], now) } })
   } catch { /* The last forecast stays. A day it does not cover shows none. */ }
+}
+
+/** Every five minutes, or every minute while the status page is not answering. */
+export async function syncHomelab() {
+  const now = Date.now(), was = get().feeds.homelab
+  if (now - asked.homelab < (was?.lost ? HOUR / 61 : HOUR / 12)) return
+  asked.homelab = now
+  const save = (homelab: Feeds['homelab']) => patch({ feeds: { ...get().feeds, homelab } })
+  const updated = new Date(now).toISOString()
+  try {
+    const r = await fetch('/api/homelab', { signal: AbortSignal.timeout(20e3) })
+    if (r.status === 404) return // Not set up.
+    const a = await r.json() as { down?: string[]; lost?: boolean }
+    if (Array.isArray(a.down)) save({ updated, down: a.down, live: true })
+    else if (a.lost) save({ updated: was?.live ? was.updated : updated, down: [], live: true, lost: { since: was?.lost?.since ?? updated, times: (was?.lost?.times ?? 0) + 1 } })
+    else throw new Error('no answer')
+  } catch { if (was?.live) save({ ...was, failed: true }) }
 }
 
 /** Every five minutes while the page is open. */

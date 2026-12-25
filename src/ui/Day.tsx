@@ -111,7 +111,7 @@ export function Day() {
         {!isT && b.weather(sel) && <span className="q">{b.weather(sel)}</span>}
         {b.wet(sel) && <span>{b.wet(sel)}</span>}
         {gcal.to && (sel > gcal.to || sel < gcal.from!) && <span className="q">Google Calendar isn’t loaded for this day</span>}
-        {isT && b.down.length > 0 && <span className="beet">Homelab down: {b.down.join(', ')}</span>}
+        {isT && b.homelab && <span className="beet">{b.homelab}</span>}
       </div>
     </section>
   )
