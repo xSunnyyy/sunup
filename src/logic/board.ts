@@ -23,9 +23,18 @@ export interface Timed {
 export interface BillRow { b: Row; d: string; done: boolean; late?: boolean }
 export interface Next { key: string; id: string; on?: string; set?: boolean; name: string; why: string; ok: 'Paid' | 'Done' }
 
-export const REP: Record<string, string> = {
+const REP: Record<string, string> = {
   daily: ', every day', weekdays: ', every weekday', weekly: ', every week', biweekly: ', every 2 weeks',
   monthly: ', every month', semimonthly: ', 15th and last day', yearly: ', every year',
+}
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** How an item repeats, to end a sentence with. */
+export function repeats({ repeat, days }: Pick<Item, 'repeat' | 'days'>): string {
+  if (repeat !== 'days' || !days) return REP[repeat || ''] || ''
+  const d = days.map((x) => (x + 6) % 7).sort(), names = d.map((x) => DAYS[(x + 1) % 7]!), run = d.length > 2 && d.at(-1)! - d[0]! === d.length - 1
+  if (d.length === 7) return REP.daily!
+  if (run && d.length === 5 && !d[0]) return REP.weekdays!
+  return ', every ' + (run ? `${names[0]} to ${names.at(-1)}` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
 }
 export const LABEL: Record<Kind, string> = { event: 'Calendar', task: 'To do', bill: 'Bill', note: 'Note', payday: 'Payday' }
 
@@ -218,7 +227,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
 
   // ---- what the box says about a line
   function where(p: Item) {
-    const r = REP[p.repeat || ''] || '', at = p.time != null ? ' at ' + clock(p.time) : ''
+    const r = repeats(p), at = p.time != null ? ' at ' + clock(p.time) : ''
     if (p.kind === 'note' || !p.date) return 'Goes to notes'
     if (p.kind === 'task') return 'To do ' + rel(p.date) + at + r
     if (p.kind === 'payday') return `Payday ${rel(p.date)}${r}`

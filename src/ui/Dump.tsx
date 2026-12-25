@@ -3,12 +3,12 @@ import { flushSync } from 'react-dom'
 import { calm, useApp } from '../app'
 import { LABEL } from '../logic/board'
 import { nowIn } from '../logic/dates'
-import { expand, parse } from '../logic/parse'
+import { parse } from '../logic/parse'
 import type { Item, Kind } from '../logic/types'
 import { local, newId } from '../store'
 
 const KINDS: Kind[] = ['event', 'task', 'bill', 'note']
-const split = (text: string) => text.split('\n').map((s) => s.replace(/^\s*(?:[-*•]|\[ ?\])\s+/, '').trim()).filter(Boolean).flatMap(expand)
+const split = (text: string) => text.split('\n').map((s) => s.replace(/^\s*(?:[-*•]|\[ ?\])\s+/, '').trim()).filter(Boolean)
 
 export function Dump() {
   const { b, small, commit, show, toast } = useApp()

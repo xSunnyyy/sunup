@@ -1,5 +1,5 @@
 export type Kind = 'event' | 'task' | 'bill' | 'payday' | 'note'
-export type Repeat = '' | 'daily' | 'weekdays' | 'weekly' | 'biweekly' | 'semimonthly' | 'monthly' | 'yearly'
+export type Repeat = '' | 'daily' | 'weekdays' | 'days' | 'weekly' | 'biweekly' | 'semimonthly' | 'monthly' | 'yearly'
 
 /** Field names are the prototype's, so its data imports unchanged. */
 export interface Item {
@@ -12,6 +12,8 @@ export interface Item {
   dur?: number | null
   repeat?: Repeat
   dom?: number | null
+  /** The weekdays of a 'days' repeat. Sunday is 0. */
+  days?: number[]
   /** Where a repeating to-do's pattern started, once one occurrence has been moved. */
   anchor?: string | null
   /** A repeating to-do's usual time, restored when this occurrence is done. */

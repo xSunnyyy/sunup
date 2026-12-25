@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { expand, parse } from './parse'
+import { repeats } from './board'
+import { parse } from './parse'
 import { fits, hits, nextOf, occ } from './repeat'
 import { clock, diff, nowIn, plus } from './dates'
 import type { Kind } from './types'
@@ -78,14 +79,33 @@ const added: [string, Record<string, unknown>, string?][] = [
 ]
 describe('parse, added', () => {
   it.each(added)('%s', (raw, want, today) => expect(parse(raw, today ?? T, 8)).toMatchObject(want))
-  it('splits several weekdays into one line each', () => {
-    expect(expand('standup every tues and thurs 9am')).toEqual(['standup every tues 9am', 'standup every thurs 9am'])
-    expect(expand('gym every mon, wed and fri')).toHaveLength(3)
-    expect(expand('trash every friday')).toEqual(['trash every friday'])
+  // T is a Friday.
+  it.each<[string, object]>([
+    ['daily standup at 930 monday through thursday', { kind: 'event', name: 'Standup', time: 9.5, repeat: 'days', days: [1, 2, 3, 4], date: '2026-12-28' }],
+    ['standup every mon-thu 9:30am', { name: 'Standup', time: 9.5, days: [1, 2, 3, 4] }],
+    ['standup mon-thu 930am', { name: 'Standup', time: 9.5, days: [1, 2, 3, 4] }],
+    ['standup every tues and thurs 9am', { name: 'Standup', repeat: 'days', days: [2, 4], date: '2026-12-29' }],
+    ['gym every mon, wed and fri 6pm', { name: 'Gym', days: [1, 3, 5], date: T }],
+    ['gym every mon, wed and fri 6am', { days: [1, 3, 5], date: '2026-12-28' }],
+    ['shift every fri to sun 5pm', { days: [5, 6, 0], date: T }],
+    ['water the plants every tue and sat', { kind: 'task', days: [2, 6], date: '2026-12-26' }],
+    ['gym every week on mon and wed 6pm', { name: 'Gym', days: [1, 3] }],
+    ['trash every friday', { repeat: 'weekly' }],
+    ['call mom at 230', { time: 14.5 }],
+  ])('%s', (raw, want) => expect(parse(raw, T, 8)).toMatchObject(want))
+  it('does not take other numbers for a time', () => {
+    expect(parse('meet at 200 main st', T, 8).time).toBeUndefined()
+    expect(parse('dinner mon', T, 8)).not.toHaveProperty('days')
   })
 })
 
 describe('repeats', () => {
+  it('falls on the days that were picked', () => {
+    const it = { date: '2026-12-28', repeat: 'days' as const, days: [1, 2, 3, 4] }
+    expect(occ(it, '2026-12-20', '2027-01-05')).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'])
+    expect(nextOf(it, '2026-12-31')).toBe('2027-01-04')
+  })
+  it.each([[[1, 2, 3, 4], ', every Mon to Thu'], [[4, 2], ', every Tue and Thu'], [[5, 1, 3], ', every Mon, Wed and Fri'], [[0, 6, 5], ', every Fri to Sun'], [[1, 2, 3, 4, 5], ', every weekday'], [[0, 1, 2, 3, 4, 5, 6], ', every day'], [[3], ', every Wed']])('says %j', (days, says) => expect(repeats({ repeat: 'days', days })).toBe(says))
   it('ports the prototype rules', () => {
     expect(occ({ date: '2027-01-31', repeat: 'monthly', dom: 31 }, '2027-01-01', '2027-05-01')).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'])
     expect(occ({ date: '2027-01-15', repeat: 'semimonthly' }, '2027-02-01', '2027-03-16')).toEqual(['2027-02-15', '2027-02-28', '2027-03-15'])

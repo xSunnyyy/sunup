@@ -1,5 +1,5 @@
 import { useApp } from '../app'
-import { REP } from '../logic/board'
+import { repeats } from '../logic/board'
 import { cap, clock, plus } from '../logic/dates'
 import type { Row } from '../logic/types'
 import { Fold } from './Fold'
@@ -10,7 +10,7 @@ export function Todo() {
   const roll = () => commit(left.map(({ id, ...v }) => [id, { ...v, anchor: v.repeat ? v.anchor || v.date : null, date: plus(T, 1), time: v.repeat ? v.time ?? null : null }]), `Moved ${left.length} to tomorrow`)
 
   const about = (t: Row) => {
-    const r = REP[t.repeat || ''] || ''
+    const r = repeats(t)
     if (t.done) return ''
     if (t.date > T || (t.time != null && t.date === T)) return cap(b.rel(t.date)) + (t.time != null ? ' at ' + clock(t.time) : '') + r
     if (t.date < T) return 'Left over from ' + b.rel(t.date) + r

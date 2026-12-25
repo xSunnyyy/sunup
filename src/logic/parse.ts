@@ -17,13 +17,21 @@ const MONTH_RANGE = new RegExp(`\\b(?:on |from )?${mo} ${nth}${to}(?:${mo} )?${n
 const SLASH_RANGE = new RegExp(`\\b(?:on |from )?(\\d{1,2})\\/(\\d{1,2})${to}(\\d{1,2})\\/(\\d{1,2})\\b`, 'i')
 const MONTH_DAY = new RegExp(`\\b(?:on )?${mo} ${nth}\\b(?:,? (20\\d\\d)\\b)?`, 'i')
 const WEEKDAY = new RegExp(`\\b(?:on |this )?(next )?${wd}\\b`, 'i')
-const DAYS = new RegExp(`\\bevery (${wd}(?:(?: ?, ?(?:and )?| and | ?& ?| ?\\/ ?)${wd})+)\\b`, 'i')
+const day = wd.replace('(', '(?:'), days = `${day}(?:${to}${day})?`
+const DAYS = new RegExp(`\\b(every |each |on )?(${days}(?:(?: ?, ?(?:and )?| and | ?& ?| ?\\/ ?)${days})*)\\b`, 'i')
+const CLOCK = /\d ?[ap]\.?m\b|\d:\d\d|\bat \d|\bnoon\b/i
 
-/** "gym every tue and thu" is two weekly items, because a repeat holds one weekday. */
-export function expand(line: string): string[] {
-  const m = line.match(DAYS)
-  if (!m) return [line]
-  return m[1]!.match(new RegExp(wd + '\\b', 'gi'))!.map((d) => line.replace(m[0], 'every ' + d))
+/** "every mon, wed and fri" or "mon to thu". One day alone is a plain weekly repeat, or a date. */
+function weekdays(s: string): { text: string; days: number[] } | null {
+  const m = s.match(DAYS), out = new Set<number>()
+  if (!m) return null
+  for (const part of m[2]!.match(new RegExp(days + '\\b', 'gi'))!) {
+    const [a, z = a] = part.match(new RegExp(day + '\\b', 'gi'))!.map((x) => WD.indexOf(x.slice(0, 3).toLowerCase())) as [number, number?]
+    for (let d = a; ; d = (d + 1) % 7) { out.add(d); if (d === z) break }
+  }
+  const says = /^(every|each)/i.test(m[1] ?? '') || /\b(daily|weekly|every ?day|every week)\b/i.test(s)
+  // "standup mon-thu 9am" is a habit. "mon and thu" with neither "every" nor a time is not clear enough.
+  return out.size > 1 && (says || (new RegExp(day + to + day, 'i').test(m[2]!) && CLOCK.test(s))) ? { text: m[0], days: [...out] } : null
 }
 
 /** Sorts one typed line into calendar, to do, bill, payday or note. */
@@ -48,7 +56,9 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
 
   if ((m = take(/\$ ?(\d[\d,]*(?:\.\d{1,2})?)/))) amount = +m[1]!.replace(/,/g, '')
 
-  if (take(/\b(every ?(other week|2 weeks|two weeks)|bi-?weekly)\b/i)) repeat = 'biweekly'
+  const picked = weekdays(s)
+  if (picked) { repeat = 'days'; s = s.replace(picked.text, ' '); take(/\b(daily|weekly|every ?day|every week)\b/i) }
+  else if (take(/\b(every ?(other week|2 weeks|two weeks)|bi-?weekly)\b/i)) repeat = 'biweekly'
   else if (take(new RegExp(`\\bevery (?:other|2nd|second) (?=${wd}\\b)`, 'i'))) repeat = 'biweekly'
   else if (take(/\b(every year|yearly|annually)\b/i)) repeat = 'yearly'
   else if (take(/\b(of )?(every|each) month\b|\bmonthly\b/i)) repeat = 'monthly'
@@ -98,9 +108,10 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
         if (time >= e) time += 12 // "10-1am" starts at night
       }
       dur = e > time ? e - time : e === time ? 1 : e + 24 - time
-    } else if ((m = take(/\b(?:at )?(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/i))) { if (+m[1]! < 13 && +m[1]!) time = hr(m[1]!, m[2], m[3]) }
+    } else if ((m = take(/\b(?:at )?(\d{1,2})(?::?([0-5]\d))? ?([ap])\.?m\b\.?/i))) { if (+m[1]! < 13 && +m[1]!) time = hr(m[1]!, m[2], m[3]) }
     else if (take(/\b(?:at )?noon\b/i)) time = 12
     else if ((m = take(/\b(?:at )?([01]?\d|2[0-3]):([0-5]\d)\b/))) time = +m[1]! + (+m[1]! < 7 ? 12 : 0) + +m[2]! / 60
+    else if ((m = take(/\bat (1[0-2]|[1-9])([0-5]\d)\b(?=\s*(?:$|,|(?:on|every|each|for|today|tomorrow|tonight)\b))/i))) time = +m[1]! % 12 + (+m[1]! < 7 || m[1] === '12' || tonight ? 12 : 0) + +m[2]! / 60
     else if ((m = s.match(/\bat (\d{1,2})\b(?!\s*(st|street|ave|%|\.))/i)) && +m[1]! > 0 && +m[1]! < 13) {
       const h = +m[1]!
       take(/\bat (\d{1,2})\b/i)
@@ -129,11 +140,12 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
   const base = date || (kind === 'event' || kind === 'task' ? soonest : today)
   it.date = base
   if (repeat) {
-    const rule = { date: base, repeat, dom: repeat === 'monthly' ? dom || D(base).getUTCDate() : null }
+    const rule = { date: base, repeat, dom: repeat === 'monthly' ? dom || D(base).getUTCDate() : null, days: picked?.days }
     it.repeat = repeat
     if (rule.dom) it.dom = rule.dom
+    if (rule.days) it.days = rule.days
     // With no date given, start on a day the pattern allows rather than on today.
-    if ((repeat === 'weekdays' && kind === 'task') || (repeat === 'semimonthly' && !date)) if (!fits(rule, base)) it.date = nextOf(rule, base) ?? base
+    if (repeat === 'days' || (repeat === 'weekdays' && kind === 'task') || (repeat === 'semimonthly' && !date)) if (!fits(rule, base)) it.date = nextOf(rule, base) ?? base
   }
   if (kind === 'event' && tonight && time == null) time = 19
   if ((kind === 'event' || kind === 'task') && time != null) { it.time = time; it.dur = dur || (kind === 'task' ? 0.5 : 1) }

@@ -2,7 +2,7 @@ import { D, ymd } from './dates'
 import type { Item, Items, Kind, Prefs, Repeat } from './types'
 
 const KINDS: Kind[] = ['event', 'task', 'bill', 'payday', 'note']
-const REPEATS: Repeat[] = ['', 'daily', 'weekdays', 'weekly', 'biweekly', 'semimonthly', 'monthly', 'yearly']
+const REPEATS: Repeat[] = ['', 'daily', 'weekdays', 'days', 'weekly', 'biweekly', 'semimonthly', 'monthly', 'yearly']
 
 export interface Backup { items: Items; prefs: Prefs; hide: Record<string, true> }
 
@@ -20,10 +20,11 @@ const num = (x: unknown, min: number, max: number) => (typeof x === 'number' && 
 function readItem(x: unknown): Item | null {
   const v = obj(x), kind = v.kind as Kind, date = day(v.date)
   if (!KINDS.includes(kind) || typeof v.name !== 'string' || !v.name.trim() || (kind !== 'note' && !date)) return null
+  const days = Array.isArray(v.days) ? [...new Set(v.days.filter((d) => Number.isInteger(num(d, 0, 6))))] : []
   const was = v.was ? obj(v.was) : null
   const it: Item = {
     kind, name: v.name, date, time: num(v.time, 0, 23.999), dur: num(v.dur, 0.01, 24 * 366),
-    repeat: REPEATS.includes(v.repeat as Repeat) ? (v.repeat as Repeat) : undefined, dom: num(v.dom, 1, 31), anchor: day(v.anchor),
+    repeat: REPEATS.includes(v.repeat as Repeat) && (v.repeat !== 'days' || days.length) ? (v.repeat as Repeat) : undefined, dom: num(v.dom, 1, 31), days: v.repeat === 'days' && days.length ? days : undefined, anchor: day(v.anchor),
     was: was ? { time: num(was.time, 0, 23.999) ?? null, dur: num(was.dur, 0.01, 24 * 366) ?? null } : undefined,
     done: day(v.done), last: day(v.last), amount: num(v.amount, 0, 1e9), auto: v.auto === true || undefined, early: v.early === true || undefined,
     paid: v.paid ? Object.fromEntries(Object.entries(obj(v.paid)).filter((e): e is [string, string] => !!day(e[0]) && !!day(e[1]))) : undefined,

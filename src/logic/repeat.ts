@@ -1,7 +1,7 @@
 import { D, daysIn, diff, plus } from './dates'
 import type { Item } from './types'
 
-export type Rule = Pick<Item, 'repeat' | 'dom' | 'anchor' | 'skip' | 'until'> & { date: string }
+export type Rule = Pick<Item, 'repeat' | 'dom' | 'days' | 'anchor' | 'skip' | 'until'> & { date: string }
 
 /** The repeat pattern alone, ignoring where it starts. */
 export function fits(it: Rule, s: string): boolean {
@@ -10,6 +10,7 @@ export function fits(it: Rule, s: string): boolean {
   switch (it.repeat) {
     case 'daily': return true
     case 'weekdays': return b.getUTCDay() % 6 > 0
+    case 'days': return !!it.days?.includes(b.getUTCDay())
     case 'weekly': return n % 7 === 0
     case 'biweekly': return n % 14 === 0
     case 'monthly': return day === Math.min(it.dom || a.getUTCDate(), last)

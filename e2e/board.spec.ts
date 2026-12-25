@@ -314,3 +314,38 @@ test('free time never runs under the next event', async ({ page }) => {
   const [a, b] = [await gap.boundingBox(), await page.locator('#line .ev').boundingBox()]
   expect(a!.x + a!.width).toBeLessThan(b!.x - 8)
 })
+test('an event can repeat on the days you pick', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('standup today at 9:30am')
+  await box(page).press('Enter')
+  await page.locator('#toast').waitFor()
+  const open = () => page.locator('[data-ed]', { hasText: 'Standup' }).first().click()
+  await page.evaluate(() => { const i = JSON.parse(localStorage['mb-items']); (Object.values(i)[0] as { time: number }).time = 15; localStorage['mb-items'] = JSON.stringify(i) })
+  await page.reload()
+  await open()
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Repeats').selectOption('Certain days')
+  await expect(form.getByRole('checkbox', { name: 'Fri' })).toBeChecked()
+  await form.getByRole('checkbox', { name: 'Fri' }).uncheck()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByRole('alert')).toHaveText('Pick at least one day.')
+  for (const d of ['Mon', 'Tue', 'Wed', 'Thu']) await form.getByRole('checkbox', { name: d }).check()
+  await form.getByRole('button', { name: 'Save' }).click()
+  // It was a Friday, so it starts on Monday, and the board goes there.
+  await expect(page.locator('#day h2')).toHaveText('Monday, December 28')
+  await expect(page.locator('#line .ev')).toHaveCount(1)
+  for (const n of [1, 1, 1, 0, 0, 0, 1]) {
+    await page.getByRole('button', { name: 'Next day' }).click()
+    await expect(page.locator('#line .ev')).toHaveCount(n)
+  }
+  await open()
+  await expect(form.getByRole('checkbox', { name: 'Thu' })).toBeChecked()
+  await expect(form.getByRole('checkbox', { name: 'Fri' })).not.toBeChecked()
+})
+test('typing the days makes one repeating event', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('daily standup at 930 monday through thursday')
+  await expect(page.locator('#seen')).toContainText('at 9:30 am, every Mon to Thu')
+  await box(page).press('Enter')
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage['mb-items'])).length)).toBe(1)
+})
