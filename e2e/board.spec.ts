@@ -301,3 +301,16 @@ test('a packed day stays readable', async ({ page }) => {
   expect(said).toBe(`${await button.locator('.n').textContent()} ${await button.locator('.t').textContent()}`)
   if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(600)
 })
+test('free time never runs under the next event', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => {
+    localStorage['mb-items'] = '{}'
+    localStorage['mb-gcal'] = JSON.stringify({ at: 2, cals: [{ id: 'c', name: 'C' }], ev: [{ id: 'g:c|1', cal: 'c', name: 'Lunch', date: '2026-12-25', time: 13 + 2 / 3, dur: 1 }] })
+  })
+  await start(page, true, '2026-12-25T16:46:00Z')
+  await expect(page.getByRole('button', { name: 'Free after 2:40 pm' })).toHaveText('Free after 2:40 pm')
+  const gap = page.getByRole('button', { name: 'Free until 1:40 pm' })
+  await expect(gap).toHaveText('Free')
+  const [a, b] = [await gap.boundingBox(), await page.locator('#line .ev').boundingBox()]
+  expect(a!.x + a!.width).toBeLessThan(b!.x - 8)
+})

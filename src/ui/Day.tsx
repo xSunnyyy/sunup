@@ -83,10 +83,11 @@ export function Day() {
   }
   if (was.length) out.unshift([lo - 1, <li key="was" className="was">Earlier: {was.join(', ')}</li>])
   if (sel >= T) for (const [from, to] of b.gaps(sel, isT ? quarter(N) : lo, hi)) {
-    const wide = (to - from) * px > 150 || small
-    if (!wide && (to - from) * px <= 34) continue
     const t = !ev.length ? 'The day is open. Plan something' : isT && from - N < 0.3 && to < hi ? 'Free until ' + clock(to) : to >= hi ? 'Free after ' + clock(from) : span(to - from) + ' free'
-    out.push([from + 0.001, <li key={'gap' + from} className="gap" style={at(from, to - from)}><button aria-label={t + ', plan something'} onClick={() => open({ is: 'plan', from, to })}>{wide ? t : ''}</button></li>])
+    // The words need the room they take, plus the + before them and air before the next event.
+    const room = (to - from) * px, words = [t, 'Free', ''].find((x) => small || !x || room > x.length * 7.5 + 50)!
+    if (!words && room <= 34) continue
+    out.push([from + 0.001, <li key={'gap' + from} className="gap" style={at(from, to - from)}><button aria-label={t + ', plan something'} onClick={() => open({ is: 'plan', from, to })}>{words}</button></li>])
   }
   if (isT) out.push([N, <li key="now" className="nw" style={at(N, 0)}><b className={(N - lo) * px < 34 ? 'e0' : ''}>{clock(N)}</b></li>])
   if (sel < T && !ev.length) out.push([lo, <li key="none" className="gap" style={at(lo, 1)}><button disabled>Nothing was planned</button></li>])
