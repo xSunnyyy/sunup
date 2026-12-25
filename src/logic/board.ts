@@ -1,0 +1,231 @@
+import { cap, clock, diff, plus, rel as relTo, span, usd } from './dates'
+import { fits, hits, occ } from './repeat'
+import type { Feeds, GCal, Item, Items, Kind, Row, WeatherDay } from './types'
+
+/** Something with a time, cut to the day it is shown on. */
+export interface Timed {
+  id: string
+  kind: 'event' | 'task'
+  name: string
+  /** Where it starts and how long it runs on this day. */
+  time: number
+  dur: number
+  /** The real start and end. The end passes 24 when it runs into the next day. */
+  from: number
+  until: number
+  /** It began on an earlier day. */
+  cont: boolean
+  done?: string | null
+  free?: boolean
+}
+export interface BillRow { b: Row; d: string; done: boolean; late?: boolean }
+export interface Next { key: string; id: string; on?: string; set?: boolean; name: string; why: string; ok: 'Paid' | 'Done' }
+
+export const REP: Record<string, string> = {
+  daily: ', every day', weekdays: ', every weekday', weekly: ', every week', biweekly: ', every 2 weeks',
+  monthly: ', every month', semimonthly: ', 15th and last day', yearly: ', every year',
+}
+export const LABEL: Record<Kind, string> = { event: 'Calendar', task: 'To do', bill: 'Bill', note: 'Note', payday: 'Payday' }
+
+export function rough(w?: WeatherDay) {
+  if (!w) return ''
+  const o: string[] = []
+  if (w.p >= 50) o.push(`${w.heavy ? 'heavy ' : ''}${w.type || 'rain'} likely`)
+  if (w.gust >= 40) o.push(`gusts to ${w.gust} mph`)
+  if (w.hi >= 92) o.push('very hot')
+  if (w.lo <= 15) o.push('very cold')
+  return o.join(', ')
+}
+
+export interface Facts { items: Items; G: GCal; feeds: Feeds; hide: Record<string, true>; T: string; N: number }
+export type Board = ReturnType<typeof makeBoard>
+
+/** Everything the page says, worked out from what is stored and what time it is. */
+export function makeBoard({ items, G, feeds, hide, T, N }: Facts) {
+  const rel = (s: string) => relTo(s, T)
+  const rows = Object.entries(items).map(([id, v]) => ({ id, ...v }))
+  const all = (k: Kind) => rows.filter((v): v is Row => v.kind === k && !!v.date)
+  const events = all('event'), taskRows = all('task'), bills = all('bill'), payday = all('payday')[0]
+  const notes = rows.filter((v) => v.kind === 'note').sort((a, b) => (b.at || 0) - (a.at || 0))
+
+  const gday = (s: string) => {
+    const seen = new Set<string>()
+    return G.ev.filter((e) => {
+      if (hide[e.cal] || s < e.date || s > lastDay(e)) return false
+      // An imported copy has the same title, date and start.
+      const k = `${e.name.trim().toLowerCase()}|${e.date}|${e.time}`
+      return !seen.has(k) && !!seen.add(k)
+    })
+  }
+  const lastDay = (e: { date: string; last?: string | null; time?: number | null; dur?: number | null }) =>
+    e.time == null ? e.last || e.date : plus(e.date, Math.ceil((e.time + (e.dur || 1)) / 24 - 1e-6) - 1)
+
+  /** The parts of a timed thing that land on day s. `on` says whether it starts on a given day. */
+  function cut(e: { id: string; name: string; time?: number | null; dur?: number | null; done?: string | null; free?: boolean }, kind: Timed['kind'], s: string, on: (d: string) => boolean): Timed[] {
+    if (e.time == null) return []
+    const until = e.time + (e.dur || (kind === 'task' ? 0.5 : 1)), out: Timed[] = []
+    for (let k = 0; k * 24 < until - 1e-6; k++) {
+      if (!on(plus(s, -k))) continue
+      const time = k ? 0 : e.time
+      out.push({ id: e.id, kind, name: e.name, done: e.done, free: e.free, time, dur: Math.min(24, until - k * 24) - time, from: e.time, until: until - k * 24, cont: k > 0 })
+    }
+    return out
+  }
+  const memo = new Map<string, Timed[]>()
+  function timed(s: string): Timed[] {
+    let r = memo.get(s)
+    if (!r) memo.set(s, r = [
+      ...events.flatMap((e) => cut(e, 'event', s, (d) => hits(e, d))),
+      ...gday(s).flatMap((e) => cut(e, 'event', s, (d) => d === e.date)),
+      ...taskRows.flatMap((t) => cut(t, 'task', s, (d) => t.date === d || (!!t.repeat && d > T && hits(t, d)))),
+    ].sort((a, b) => a.time - b.time || b.dur - a.dur))
+    return r
+  }
+  const whole = (s: string) => [
+    ...events.filter((e) => {
+      if (e.time != null) return false
+      for (let i = 0, n = diff(e.last || e.date, e.date); i <= n; i++) if (hits(e, plus(s, -i))) return true
+      return false
+    }),
+    ...gday(s).filter((e) => e.time == null),
+  ].map(({ id, name }) => ({ id, name }))
+
+  /** Free stretches between two times on a day. */
+  function gaps(s: string, from: number, to: number) {
+    const o: [number, number][] = []
+    let c = from
+    for (const e of timed(s)) {
+      if (e.free) continue
+      if (e.time - c >= 0.5) o.push([c, Math.min(e.time, to)])
+      c = Math.max(c, e.time + e.dur)
+      if (c >= to) break
+    }
+    if (to - c >= 0.5) o.push([c, to])
+    return o
+  }
+  /** The next free stretch at least d long, between 8 am and 9 pm. */
+  function slot(d: number): [string, number] {
+    for (let i = 0; i < 14; i++) {
+      const s = plus(T, i), g = gaps(s, i ? 8 : Math.max(8, quarter(N)), 21).find((x) => x[1] - x[0] >= d)
+      if (g) return [s, g[0]]
+    }
+    return [plus(T, 1), 9]
+  }
+
+  function sortMoney() {
+    let end: string | null = null
+    if (payday) for (let i = 1; i <= 62 && !end; i++) if (hits(payday, plus(T, i))) end = plus(T, i)
+    const stop = end || plus(T, 15), now: BillRow[] = [], after: BillRow[] = []
+    for (const b of bills) {
+      const paid = b.paid || {}
+      // Autopay is settled once its date passes. Anything else stays overdue until it is marked, however old.
+      for (const d of occ(b, b.auto ? T : b.date, plus(stop, 31))) {
+        const done = !!paid[d]
+        if (d < T) { if (!done || paid[d] === T) now.push({ b, d, done, late: !done }) }
+        else (d < stop ? now : after).push({ b, d, done })
+      }
+    }
+    const by = (x: BillRow, y: BillRow) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0)
+    now.sort(by)
+    after.sort(by)
+    const un = now.filter((r) => !r.done)
+    let left: number | null = null
+    if (payday && end && payday.amount != null) {
+      let start = T
+      for (let i = 0; i < 62; i++) if (fits(payday, plus(T, -i))) { start = plus(T, -i); break }
+      left = payday.amount
+      for (const b of bills) for (const d of occ(b, b.auto ? start : b.date, plus(end, -1)))
+        if (d >= start || !b.paid?.[d]) left -= b.amount || 0
+    }
+    return { end, left, rows: now, after, un, sum: un.reduce((t, r) => t + (r.b.amount || 0), 0), blank: un.filter((r) => r.b.amount == null).length }
+  }
+  const money = sortMoney()
+
+  const sorted = [...taskRows].sort((x, y) => (x.done ? 1 : 0) - (y.done ? 1 : 0) || (x.date < y.date ? -1 : x.date > y.date ? 1 : (x.time ?? 99) - (y.time ?? 99)) || (y.at || 0) - (x.at || 0))
+  const tasks = { now: sorted.filter((t) => (t.done ? t.done === T : t.date <= T)), later: sorted.filter((t) => !t.done && t.date > T) }
+
+  // ---- weather and homelab
+  const W = (s: string) => feeds.weather?.days[s]
+  function weather(s: string, withTomorrow = false) {
+    const w = W(s)
+    if (!w) return ''
+    const r = rough(w), n = withTomorrow && rough(W(plus(s, 1)))
+    return `${Math.round(w.hi)}° / ${Math.round(w.lo)}°${r ? ', ' + r : ''}${!r && n ? `. Tomorrow: ${n}` : ''}`
+  }
+
+  // ---- the sentence and the one next thing
+  function say() {
+    if (!rows.length && !G.at) return 'Type whatever is on your mind. It will find its place.'
+    const ev = timed(T).filter((e) => !e.done), on = ev.find((e) => e.time <= N && e.time + e.dur > N), nx = ev.find((e) => e.time > N)
+    const o: string[] = []
+    if (on) o.push(`${on.name} until ${clock(on.until)}.`)
+    else if (nx) o.push(nx.time - N < 0.75 ? minutes(nx.name, nx.time) : `You’re free until ${clock(nx.time)}, then ${nx.name}.`)
+    else if (N >= 17) {
+      const t = timed(plus(T, 1)).find((e) => !e.cont)
+      return t ? `Nothing else today. Tomorrow starts with ${t.name} at ${clock(t.time)}.` : 'Nothing else today, and tomorrow is clear.'
+    } else o.push(timed(T).length ? 'Nothing else on the calendar today.' : 'Nothing on the calendar today.')
+    const late = money.un.filter((r) => r.late)
+    if (late.length) o.push(late.length > 1 ? `${late.length} bills are overdue.` : `${late[0]!.b.name} is overdue.`)
+    else if (money.sum && money.end) o.push(`${usd(money.sum)} is due before payday.`)
+    return o.join(' ')
+  }
+  function minutes(name: string, time: number) {
+    const m = Math.max(1, Math.round((time - N) * 60))
+    return `${name} at ${clock(time)}, in ${m} minute${m > 1 ? 's' : ''}.`
+  }
+  const lateBy = (d: string) => `${-diff(d, T)} day${diff(d, T) < -1 ? 's' : ''} overdue`
+
+  function nexts(): Next[] {
+    const c: Next[] = []
+    for (const r of money.un) if (r.late || (r.d === T && !r.b.auto))
+      c.push({ key: 'b:' + r.b.id + r.d, id: r.b.id, on: r.d, name: 'Pay ' + r.b.name, why: (r.b.amount != null ? usd(r.b.amount) + ', ' : '') + (r.late ? lateBy(r.d) : 'due today'), ok: 'Paid' })
+    const g = gaps(T, quarter(N), 24)[0], free = g && g[0] - N < 0.3 ? g[1] - g[0] : 0
+    for (const t of tasks.now) if (!t.done && (t.time == null || t.date < T || t.time <= N + 0.25)) {
+      const set = t.time != null && t.date === T
+      c.push({ key: 't:' + t.id, id: t.id, set, name: t.name, ok: 'Done',
+        why: t.date < T ? 'left over from ' + rel(t.date) : set ? 'planned for ' + clock(t.time!) : free >= 0.5 && free < 8 ? `you have ${span(Math.floor(free * 4) / 4)} free` : 'on today’s list' })
+    }
+    return c
+  }
+
+  // ---- what the box says about a line
+  function where(p: Item) {
+    const r = REP[p.repeat || ''] || '', at = p.time != null ? ' at ' + clock(p.time) : ''
+    if (p.kind === 'note' || !p.date) return 'Goes to notes'
+    if (p.kind === 'task') return 'To do ' + rel(p.date) + at + r
+    if (p.kind === 'payday') return `Payday ${rel(p.date)}${r}`
+    if (p.kind === 'bill') return `Bill due ${rel(p.date)}${p.amount != null ? ', ' + usd(p.amount) : ''}${r}`
+    return `${cap(rel(p.date))}${p.last ? ' to ' + rel(p.last) : ''}${at || ', all day'}${r}`
+  }
+  function clash(p: Item) {
+    if (p.time == null || !p.date) return ''
+    for (let k = 0; k <= 1; k++) for (const mine of cut({ id: '', ...p }, 'event', plus(p.date, k), (d) => d === p.date)) {
+      const e = timed(plus(p.date, k)).find((e) => e.time < mine.time + mine.dur && e.time + e.dur > mine.time)
+      if (e) return `, overlaps ${e.name}`
+    }
+    return ''
+  }
+
+  function search(q: string) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean)
+    if (!w.length) return null
+    const seen = new Set<string>(), far = (x: { date?: string }) => (x.date ? Math.abs(diff(x.date, T)) : 5)
+    return [...rows, ...G.ev.map((e) => ({ ...e, kind: 'event' as const, done: null }))]
+      .filter((x) => w.every((k) => (x.name + ' ' + ('place' in x ? x.place ?? '' : '')).toLowerCase().includes(k)))
+      .filter((x) => { const k = [x.kind, x.name, x.date, x.time].join('|'); return !seen.has(k) && !!seen.add(k) })
+      .sort((a, b) => far(a) - far(b)).slice(0, 30)
+  }
+
+  return {
+    T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, say, nexts, where, clash, search, lateBy, payday,
+    rough: (s: string) => rough(W(s)),
+    billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
+    isPayday: (s: string) => !!payday && hits(payday, s),
+    /** Untimed to-dos on a day. */
+    loose: (s: string) => taskRows.filter((t) => (t.date === s || (!!t.repeat && s > T && hits(t, s))) && !t.done && t.time == null).length,
+    down: feeds.homelab && Date.now() - +new Date(feeds.homelab.updated) < 30 * 36e5 ? feeds.homelab.down : [],
+    sample: rows.some((v) => v.sample) || !!G.sample || !!feeds.sample,
+  }
+}
+/** Up to the next quarter hour. */
+export const quarter = (h: number) => Math.ceil(h * 4 - 0.01) / 4

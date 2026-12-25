@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morning board</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23D3DEE0'/><path d='M0 14h32v4H0z' fill='%230A2026'/><rect x='13' y='6' width='6' height='20' rx='3' fill='%23F2A900'/></svg>">
+<link rel="preload" href="/src/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+let m;try{m=JSON.parse(localStorage.getItem('mb-mode'))}catch{}
+document.documentElement.dataset.mode=m||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

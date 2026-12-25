@@ -1,0 +1,155 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// The browser is set to Tokyo: the board must still show the New York day.
+const start = async (page: Page, empty = false, at = '2026-12-25T15:20:00Z') => {
+  await page.clock.install({ time: new Date(at) })
+  if (empty) await page.addInitScript(() => { if (!localStorage['mb-items']) localStorage['mb-items'] = '{}' })
+  await page.goto('/')
+}
+const box = (p: Page) => p.getByRole('textbox', { name: 'Brain dump' })
+const errors: string[] = []
+test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (e) => errors.push(e.message)) })
+test.afterEach(() => expect(errors).toEqual([]))
+
+test('opens on the New York day with examples that clear and come back', async ({ page }) => {
+  await start(page)
+  await expect(page.locator('#date')).toHaveText('Friday, December 25')
+  await expect(page.locator('#say')).toHaveText('You’re free until 1 pm, then Call. Water is overdue.')
+  await page.getByRole('button', { name: 'Clear them' }).click()
+  await expect(page.locator('#say')).toHaveText('Type whatever is on your mind. It will find its place.')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('#say')).toContainText('Water is overdue')
+})
+
+test('files a line, undoes it, and keeps it after a reload', async ({ page }) => {
+  await start(page, true)
+  await page.keyboard.press('/')
+  await page.keyboard.type('call the garage')
+  await expect(page.locator('#seen')).toContainText('To do today')
+  await page.keyboard.press('Enter')
+  const row = page.locator('#todo .nm', { hasText: 'Call the garage' })
+  await expect(row).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row).toHaveCount(0)
+  await box(page).fill('rent $1500 on the 1st of every month\npayday every other friday\n<b>not bold</b>')
+  await page.getByRole('button', { name: 'Sort 3' }).click()
+  await page.reload()
+  await expect(page.locator('#notes')).toContainText('<b>not bold</b>')
+  await expect(page.locator('#money h2')).toHaveText('Until payday')
+})
+
+test('keeps a draft over a reload, and when the browser refuses to save', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('half a thou')
+  await page.reload()
+  await expect(box(page)).toHaveValue('half a thou')
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full') } })
+  await box(page).press('Enter')
+  await expect(page.locator('#toast')).toContainText('Not saved')
+  await expect(box(page)).toHaveValue('half a thou')
+})
+
+test('puts Escape one Undo away', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('something long')
+  await box(page).press('Escape')
+  await expect(box(page)).toHaveValue('')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(box(page)).toHaveValue('something long')
+})
+
+test('changes the kind with one tap', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('call the garage')
+  await page.locator('.kinds').getByRole('button', { name: 'Note' }).click()
+  await expect(page.locator('#seen')).toContainText('Goes to notes')
+  await box(page).press('Enter')
+  await expect(page.locator('#notes')).toContainText('Call the garage')
+})
+
+test('plans a to-do into a free gap and by Find time', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: /^Free until 1 pm/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Charge the camera' }).click()
+  await expect(page.locator('#line').getByRole('button', { name: 'Charge the camera, 10:30 am to 11 am' })).toBeVisible()
+  await page.getByRole('button', { name: 'Find time for Swap the printer filament' }).click()
+  await expect(page.locator('#toast')).toContainText('Swap the printer filament: today at 11 am')
+})
+
+test('edits, pays and deletes, each with undo', async ({ page }) => {
+  await start(page)
+  const money = page.locator('#money')
+  await money.getByRole('checkbox', { name: 'Water paid' }).check()
+  await expect(page.locator('.tot').first()).toContainText('$210')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('.tot').first()).toContainText('$264.20')
+  await money.getByRole('button', { name: /^Car insurance/ }).first().click()
+  await page.getByLabel('Amount').fill('$1,142.50')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(money).toContainText('$1,142.50')
+  await money.getByRole('button', { name: /^Car insurance/ }).first().click()
+  await page.getByRole('button', { name: 'Delete all' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(money).not.toContainText('Car insurance')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(money).toContainText('Car insurance')
+})
+
+test('returns a moved repeat to its own pattern and time', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('water the plants every friday')
+  await box(page).press('Enter')
+  await page.getByRole('button', { name: 'Find time for Water the plants' }).click()
+  await page.locator('#todo').getByRole('checkbox', { name: 'Water the plants' }).click()
+  const it = await page.evaluate(() => Object.values(JSON.parse(localStorage['mb-items']))[0])
+  expect(it).toMatchObject({ date: '2027-01-01', anchor: '2026-12-25', time: null })
+})
+
+test('searches everything and opens the result', async ({ page }) => {
+  await start(page)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('airport')
+  await page.getByRole('dialog').getByRole('button', { name: /Airport pickup/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('Terminal B')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('hides a calendar and remembers it', async ({ page }) => {
+  await start(page)
+  await page.getByRole('button', { name: 'Calendars' }).click()
+  await page.getByRole('checkbox', { name: 'Family' }).uncheck()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.reload()
+  await expect(page.locator('#also')).not.toContainText('Anna birthday')
+  await expect(page.locator('#line')).toContainText('Airport pickup')
+})
+
+test('moves to the next day by itself at midnight in New York', async ({ page }) => {
+  await start(page, true, '2026-12-26T04:58:30Z')
+  await expect(page.locator('#date')).toHaveText('Friday, December 25')
+  await page.clock.runFor(120_000)
+  await expect(page.locator('#date')).toHaveText('Saturday, December 26')
+})
+
+test('keeps two tabs in step', async ({ page, context }) => {
+  await start(page, true)
+  const other = await context.newPage()
+  await start(other, true)
+  await box(page).fill('call the garage')
+  await box(page).press('Enter')
+  await expect(other.locator('#todo')).toContainText('Call the garage')
+})
+
+test('fits the width and gives every control a 44 px target', async ({ page }) => {
+  await start(page)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button')]
+    .filter((b) => b.offsetHeight && b.offsetHeight < 44).map((b) => b.textContent))
+  expect(small).toEqual([])
+})
+
+test('keeps tabular numerals in the built page', async ({ page }) => {
+  await start(page)
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontVariantNumeric)).toBe('tabular-nums')
+})

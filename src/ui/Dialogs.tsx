@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useApp, type Dlg } from '../app'
+import { LABEL } from '../logic/board'
+import { D, clock, diff, fmt, pad, plus, span } from '../logic/dates'
+import type { Item, Kind, Repeat } from '../logic/types'
+import { item, newId, setHide, useStore } from '../store'
+
+export function Dialogs({ dlg }: { dlg: Dlg | null }) {
+  const { open } = useApp(), ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current!
+    if (!dlg) el.close()
+    else if (!el.open) el.showModal()
+    else el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
+  }, [dlg])
+  const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', search: 'Search', cals: 'Calendars' }[dlg.is]
+  return (
+    <dialog id="ed" ref={ref} aria-label={label} onClose={() => open(null)}>
+      {dlg?.is === 'edit' && <Edit key={dlg.id ?? dlg.kind} {...dlg} />}
+      {dlg?.is === 'plan' && <Plan {...dlg} />}
+      {dlg?.is === 'peek' && <Peek id={dlg.id} />}
+      {dlg?.is === 'search' && <Search />}
+      {dlg?.is === 'cals' && <Cals />}
+    </dialog>
+  )
+}
+
+const Close = ({ children = 'Close' }: { children?: string }) => {
+  const { open } = useApp()
+  return <button type="button" className={children === 'Close' ? 'ok' : undefined} onClick={() => open(null)}>{children}</button>
+}
+const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) => <label className={wide ? 'w' : undefined}>{label}{children}</label>
+
+const REPEATS: [Repeat, string][] = [['', 'Never'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['semimonthly', '15th and last day'], ['monthly', 'Every month'], ['yearly', 'Every year']]
+const NAME: Record<Kind, string> = { event: 'event', task: 'task', bill: 'bill', note: 'note', payday: 'payday' }
+const hm = (h?: number | null) => { if (h == null) return ''; const m = Math.round(h * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60) }
+
+function Edit({ id, kind: k, at }: { id: string | null; kind: Kind; at?: number }) {
+  const { b, sel, open, show, commit } = useApp()
+  // Read once: a change arriving from another tab must not alter the form being typed in.
+  const [old] = useState(() => (id ? item(id) : undefined))
+  const v: Item = old ?? { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
+  const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday'
+
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget, data = new FormData(form), get = (n: string) => (data.has(n) ? String(data.get(n)) : undefined)
+    const name = k === 'payday' ? 'Payday' : get('name')!.trim()
+    if (!name) return form.querySelector<HTMLElement>('[name=name]')!.focus()
+    const { sample: _, ...kept } = old ?? { at: Date.now() }
+    const x: Item = { ...kept, kind: (get('kind') as Kind | undefined) ?? k, name }
+    if (k !== 'note') {
+      const date = x.date = get('date')!
+      x.repeat = get('repeat') as Repeat
+      x.dom = x.repeat === 'monthly' ? (old?.date === date && old.dom) || D(date).getUTCDate() : null
+      if (old && (old.date !== date || !x.repeat)) { x.anchor = null; x.was = null }
+      if (k === 'event' && old?.last) {
+        // Moving the first day moves the last one with it, unless that was changed too.
+        const last = get('last') !== old.last ? get('last')! : plus(old.last, diff(date, old.date!))
+        x.last = !get('time') && last > date ? last : null
+      }
+    }
+    if (timed) { const t = get('time'); x.time = t ? +t.slice(0, 2) + +t.slice(3) / 60 : null; x.dur = +get('dur')! }
+    if (cash) { const a = parseFloat(get('amount')!.replace(/[$,\s]/g, '')); x.amount = isFinite(a) && a >= 0 ? a : null }
+    if (k === 'bill') { x.auto = data.has('auto'); x.paid = x.paid ?? {} }
+    if (x.kind === 'task' && !x.date) x.date = b.T
+    if (!commit([[id ?? (k === 'payday' ? 'payday' : newId()), x]], 'Saved')) return
+    open(null)
+    if (x.date && (x.kind === 'event' || (x.kind === 'task' && x.time != null))) show(x.date)
+  }
+  return (
+    <form onSubmit={save}>
+      <h2 className="w">{id ? 'Edit' : 'Add'} {NAME[k]}</h2>
+      {k === 'note' && <Field label="Note" wide><textarea name="name" rows={6} defaultValue={v.name} /></Field>}
+      {k !== 'note' && k !== 'payday' && <Field label="Name" wide><input name="name" defaultValue={v.name} autoComplete="off" /></Field>}
+      {id && (k === 'task' || k === 'note') && <Field label="Kind" wide={k === 'note'}><select name="kind" defaultValue={k}><option value="task">To do</option><option value="note">Note</option></select></Field>}
+      {k !== 'note' && <Field label={k === 'bill' ? 'Due' : k === 'payday' ? 'Next payday' : 'Date'}><input type="date" name="date" defaultValue={v.date || b.T} required /></Field>}
+      {k === 'event' && v.last && <Field label="Last day"><input type="date" name="last" defaultValue={v.last} required /></Field>}
+      {timed && <>
+        <Field label="Starts, if any"><input type="time" name="time" defaultValue={hm(v.time)} /></Field>
+        <Field label="Length"><select name="dur" defaultValue={dur}>{[...new Set([0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, dur])].sort((x, y) => x - y).map((x) => <option key={x} value={x}>{span(x)}</option>)}</select></Field>
+      </>}
+      {cash && <Field label={k === 'bill' ? 'Amount' : 'Take-home pay'}><input name="amount" inputMode="decimal" placeholder="Optional" defaultValue={v.amount ?? ''} autoComplete="off" /></Field>}
+      {k !== 'note' && <Field label="Repeats"><select name="repeat" defaultValue={v.repeat || ''}>{REPEATS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select></Field>}
+      {k === 'bill' && <label className="ck w"><input type="checkbox" name="auto" defaultChecked={!!v.auto} /> On autopay</label>}
+      <div className="act w">
+        {id && <button type="button" onClick={() => { if (commit([[id, null]], 'Deleted')) open(null) }}>Delete{v.repeat && k !== 'task' ? ' all' : ''}</button>}
+        <Close>Cancel</Close>
+        <button className="ok">Save</button>
+      </div>
+    </form>
+  )
+}
+
+function Plan({ from, to }: { from: number; to: number }) {
+  const { b, sel, place, open } = useApp(), [dur, setDur] = useState(0.5)
+  const list = [...b.tasks.now, ...b.tasks.later].filter((t) => !t.done && t.time == null).slice(0, 8)
+  return <>
+    <h2>{clock(from)} to {clock(to)} is free</h2>
+    <p className="q" style={{ margin: '4px 0 12px' }}>Pick something to do {sel === b.T ? 'then' : 'on ' + fmt(sel, { weekday: 'long' })}.</p>
+    <label style={{ gridTemplateColumns: 'auto 1fr', alignItems: 'center', gap: 14, marginBottom: 14 }}>For
+      <select value={dur} onChange={(e) => setDur(+e.target.value)}>{[0.5, 1, 1.5, 2].filter((d) => d <= to - from).map((d) => <option key={d} value={d}>{span(d)}</option>)}</select>
+    </label>
+    {list.map((t) => (
+      <button key={t.id} className="pick" onClick={() => { open(null); place(t.id, sel, from, dur) }}>{t.name}{t.date !== b.T && <small>{t.date < b.T && 'Left over from '}{b.rel(t.date)}</small>}</button>
+    ))}
+    <button className="pick" onClick={() => open({ is: 'edit', id: null, kind: 'event', at: from })}>Add a new event</button>
+    <div className="act" style={{ marginTop: 12 }}><Close>Cancel</Close></div>
+  </>
+}
+
+const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined)
+
+function Peek({ id }: { id: string }) {
+  const { gcal } = useStore(), e = gcal.ev.find((x) => x.id === id)
+  if (!e) return <><p>This event is no longer on the calendar.</p><div className="act"><Close /></div></>
+  const join = https(e.join), link = https(e.link), day = (s: string) => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' })
+  return <>
+    <h2>{e.name}</h2>
+    <p style={{ margin: '6px 0' }}>{day(e.date)}{e.time != null ? `, ${clock(e.time)} to ${clock(e.time + (e.dur ?? 1))}` : `${e.last ? ' to ' + day(e.last) : ''}, all day`}</p>
+    {e.place && <p>{e.place}</p>}
+    <p className="q">From {gcal.cals.find((c) => c.id === e.cal)?.name ?? 'Google Calendar'}</p>
+    <div className="act" style={{ marginTop: 14 }}>
+      {join && <a href={join} target="_blank" rel="noreferrer">Join the call</a>}
+      {link && <a href={link} target="_blank" rel="noreferrer">Open in Google</a>}
+      <Close />
+    </div>
+  </>
+}
+
+function Cals() {
+  const { gcal, hide } = useStore()
+  return <>
+    <h2>Calendars to show</h2>
+    {gcal.cals.map((c) => <label key={c.id} className="ck"><input type="checkbox" checked={!hide[c.id]} onChange={(e) => setHide(c.id, !e.target.checked)} /><span>{c.name}</span></label>)}
+    <div className="act" style={{ marginTop: 10 }}><Close /></div>
+  </>
+}
+
+function Search() {
+  const { b, openId } = useApp(), [q, setQ] = useState(''), hits = b.search(q)
+  return <>
+    <h2 style={{ marginBottom: 12 }}>Search everything</h2>
+    <input type="search" autoComplete="off" aria-label="Search notes, to-dos, bills and events" value={q} onChange={(e) => setQ(e.target.value)} />
+    <div aria-live="polite">
+      {hits?.map((x) => <button key={x.id} className="pick" onClick={() => openId(x.id)}>{x.name}<small>{LABEL[x.kind]}{x.done && ', done'}{x.date && ', ' + b.rel(x.date)}{x.time != null && ' at ' + clock(x.time)}</small></button>)}
+      {hits?.length === 0 && <p className="q" style={{ padding: '14px 0' }}>Nothing matches.</p>}
+    </div>
+    <div className="act" style={{ marginTop: 12 }}><Close /></div>
+  </>
+}

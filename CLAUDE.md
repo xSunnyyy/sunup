@@ -1,0 +1,30 @@
+# Morning board
+
+A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, `docs/reference/board.html`, decides look and wording; the spec decides architecture, data and security.
+
+## Changes to the spec, from Sunny
+- Hosted on **Vercel**, deployed from `main`. This replaces GitHub Pages, Firebase Hosting and the deploy Action.
+- The repo stays public for now. Never commit real items, bills, calendar data or an export.
+- **Firebase is on hold**, so sign-in, sync and the calendar are too. Data lives in this browser's local storage.
+- For Apps Script, try running without a service account key first.
+
+## Stack
+Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a few browser checks. Ask before adding any dependency.
+
+- `npm run dev`, `npm test`, `npm run build`
+- `npm run e2e` builds, then runs the browser checks
+- `src/logic/` is pure and tested. `makeBoard` in `board.ts` works out everything the page says.
+- `src/store.ts` is the only place that writes storage.
+- `src/styles.css` is the prototype's CSS. Its minifying is off on purpose, see `vite.config.ts`.
+
+## Hard rules
+- Two accents only. Yellow means "now" and nothing else. Beet means a bill or a problem. Do not add a third.
+- Never use color as the only signal. Pair it with words or position.
+- Save typed text before anything else can fail. An unfinished draft survives a reload.
+- Stay on Firebase's free Spark plan. No Cloud Functions. Say so before anything needs billing.
+- Dates are local `YYYY-MM-DD` strings. Never store them as timestamps. Never parse them with `new Date("YYYY-MM-DD")`.
+- No secrets in the repo or the browser bundle.
+- Never store account numbers, card numbers or logins. No form has a field for them.
+
+## Working
+Build one phase at a time and stop where the spec says **Stop here**. Before calling interface work done, compare with the prototype at 390, 820, 1440 and 2560 px in both themes.
