@@ -19,7 +19,7 @@ A small script runs as you and reads your calendars. It answers only requests th
 4. Pick `newKey` in the toolbar and press Run. Google warns that the app is unverified, because it is yours: choose Advanced, then "Go to". Allow it to see your calendars.
 5. Copy the key from the execution log.
 6. Choose Deploy, New deployment, Web app. Execute as **Me**, access **Anyone**. Copy the address ending in `/exec`.
-7. On the board, open Settings at the foot of the page and paste the address and the key. Repeat this step on each device.
+7. On the board, open Settings, the gear at the top right, and paste the address and the key. Repeat this step on each device.
 
 If the key gets out, run `newKey` again. That locks out every device until you enter the new one. After changing the script, use Deploy, Manage deployments, Edit, New version, so the address stays the same.
 
@@ -29,7 +29,7 @@ If the key gets out, run `newKey` again. That locks out every device until you e
 
 ## Backup
 
-Everything but the calendar is saved in one browser. Settings, at the foot of the page, saves it to a file and restores it. The file leaves out the calendar key. Restoring adds to what is there, so it also copies one device to another.
+Everything but the calendar is saved in one browser. Settings, the gear at the top right, saves it to a file and restores it. The file leaves out the calendar key. Restoring adds to what is there, so it also copies one device to another.
 
 ## Market dates
 

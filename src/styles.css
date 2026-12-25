@@ -148,7 +148,10 @@ dialog .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{wi
 .ev.up .n{left:var(--c,50%)}.ev.up.ra .n{left:auto;right:calc(100% - var(--c,50%))}.ev.up button::after{left:var(--c,50%)}
 /* Added: settings. */
 dialog h3{font-size:18px;font-weight:650;margin:20px 0 6px}dialog .row{display:flex;gap:10px;align-items:end}dialog .row label{flex:1}dialog .row button{font-weight:600;padding:0 6px;min-height:48px}dialog h3+form{grid-template-columns:1fr}
-footer{padding:0 var(--pad) 24px}dialog p a{color:inherit}
+/* The gear's tap area is 44 px; its drawing lines up with the page's edge. */
+.gear{width:44px;display:grid;place-items:center;margin:0 -11px}
+@media(max-width:1099px){.tools{gap:16px}}
+dialog p a{color:inherit}
 #stat:empty{padding:0}
 /* Added: the days an event repeats on. */
 .days{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(7,1fr)}.days legend{font-weight:550;padding:0}.days label{justify-items:center;min-height:56px;padding-top:6px;font-size:15px;cursor:pointer}.days input{width:24px;height:24px;margin:0;accent-color:var(--ink)}.days p{grid-column:1/-1;margin:4px 0 0}

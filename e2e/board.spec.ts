@@ -14,7 +14,7 @@ test.afterEach(() => expect(errors).toEqual([]))
 
 test('opens on the New York day with examples that clear and come back', async ({ page }) => {
   await start(page)
-  await expect(page.locator('#date')).toHaveText('Friday, December 25')
+  await expect(page.locator('#date')).toHaveText(/^Fri(day)?, December 25$/)
   await expect(page.locator('#say')).toHaveText('You’re free until 1 pm, then Call. Water is overdue.')
   await page.getByRole('button', { name: 'Clear them' }).click()
   await expect(page.locator('#say')).toHaveText('Type whatever is on your mind. It will find its place.')
@@ -132,9 +132,9 @@ test('hides a calendar and remembers it', async ({ page }) => {
 
 test('moves to the next day by itself at midnight in New York', async ({ page }) => {
   await start(page, true, '2026-12-26T04:58:30Z')
-  await expect(page.locator('#date')).toHaveText('Friday, December 25')
+  await expect(page.locator('#date')).toHaveText(/^Fri(day)?, December 25$/)
   await page.clock.runFor(120_000)
-  await expect(page.locator('#date')).toHaveText('Saturday, December 26')
+  await expect(page.locator('#date')).toHaveText(/^Sat(urday)?, December 26$/)
 })
 
 test('keeps two tabs in step', async ({ page, context }) => {

@@ -107,7 +107,6 @@ export function App() {
         <div><Todo /><Week /></div>
         <div><Money /><Notes /></div>
       </main>
-      <footer><button className="lk" onClick={() => open({ is: 'settings' })}>Settings</button></footer>
       <Dialogs dlg={dlg} />
       <div role="status">
         {note && <div id="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { const u = note.undo!; setNote(null); u() }}>Undo</button>}</div>}
