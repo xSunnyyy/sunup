@@ -5,6 +5,7 @@ const start = async (page: Page, empty = false, at = '2026-12-25T15:20:00Z') => 
   await page.clock.install({ time: new Date(at) })
   if (empty) await page.addInitScript(() => { if (!localStorage['mb-items']) localStorage['mb-items'] = '{}' })
   await page.goto('/')
+  await page.locator('#box').waitFor() // The page has loaded a moment before React draws the board.
 }
 const box = (p: Page) => p.getByRole('textbox', { name: 'Brain dump' })
 const errors: string[] = []
@@ -348,4 +349,19 @@ test('typing the days makes one repeating event', async ({ page }) => {
   await expect(page.locator('#seen')).toContainText('at 9:30 am, every Mon to Thu')
   await box(page).press('Enter')
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage['mb-items'])).length)).toBe(1)
+})
+test('names on the line share one type and are never cut off', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage['mb-items'] = '{}'
+    const ev = ([['Jummah', 13 + 2 / 3, 1], ['Secret Santa', 18, 3], ['Standup', 11, 0.25], ['Planning review', 15, 1]] as const).map(([name, time, dur], i) => ({ id: 'g:c|' + i, cal: 'c', name, date: '2026-12-25', time, dur }))
+    localStorage['mb-gcal'] = JSON.stringify({ at: 2, cals: [{ id: 'c', name: 'C' }], ev })
+  })
+  await start(page, true)
+  for (const width of [1100, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    const names = page.locator('#line .ev .n')
+    await expect(names).toHaveCount(4)
+    await expect.poll(() => names.evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))).toEqual([])
+    expect(await names.evaluateAll((all) => new Set(all.map((n) => { const s = getComputedStyle(n); return [s.fontStretch, s.fontSize, s.fontWeight].join() })).size)).toBe(1)
+  }
 })

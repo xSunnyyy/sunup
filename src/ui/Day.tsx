@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useApp, useWidth, vars } from '../app'
 import { quarter, type Timed } from '../logic/board'
 import { clock, fmt, plus, short, span } from '../logic/dates'
@@ -27,7 +27,13 @@ function lanes(ev: Timed[]) {
   return lay
 }
 
+const pen = document.createElement('canvas').getContext('2d')!, FONT = '620 16px Archivo'
+/** How wide a name is, in the type that events use. */
+const wide = (s: string) => { pen.font = FONT + ', sans-serif'; return pen.measureText(s).width }
+
 export function Day() {
+  const [, loaded] = useState(false)
+  useEffect(() => { void document.fonts.load(FONT).then(() => loaded(true), () => {}) }, [])
   const { b, small, sel, show, open, openId } = useApp(), { gcal } = useStore(), [line, W] = useWidth<HTMLOListElement>()
   const { T, N } = b, isT = sel === T, ev = b.timed(sel)
   const lo = Math.floor(Math.min(7, isT ? N : 7, ...ev.map((e) => e.time)))
@@ -39,15 +45,13 @@ export function Day() {
   const tall = (k: number) => (k > 1 ? Math.max(26, Math.floor((84 - 4 * (k - 1)) / k)) : 80)
   // An event too narrow for its name carries the name above it, on the lowest free row.
   const narrow = (e: Timed) => {
-    const w = e.dur * px, k = lay.get(e)![1]
-    if (k === 1) return w < e.name.length * 3.4 + 34 && w < 104
-    const lines = Math.floor(tall(k) / 18), word = Math.max(...e.name.split(' ').map((x) => x.length))
-    return w - 26 < Math.max(word, e.name.length / lines * (lines > 1 ? 1.25 : 1)) * 8.6
+    const k = lay.get(e)![1], lines = k === 1 ? 3 : Math.floor(tall(k) / 18)
+    return e.dur * px - (e.dur < 1.5 || k > 1 ? 21 : 27) < Math.max(...e.name.split(' ').map(wide), wide(e.name) / lines * (lines > 1 ? 1.25 : 1))
   }
   const taken: { a: number; z: number; x: number; row: number }[] = []
   if (!small && W) for (const e of [...ev].reverse()) if (narrow(e)) {
     const over = ev.filter((o) => lay.get(o)![0] < lay.get(e)![0] && o.time < e.time + e.dur && o.time + o.dur > e.time)
-    const w = e.name.length * 8.4 + 14, rows = Array.from({ length: taken.length + 1 }, (_, i) => i)
+    const w = wide(e.name) + 14, rows = Array.from({ length: taken.length + 1 }, (_, i) => i)
     const spots = [0.5, 0.85, 0.15].map((at) => {
       const x = (e.time - lo + e.dur * at) * px, right = x + w > W, a = right ? x - w : x - 6, z = right ? x + 6 : x + w
       const clear = (row: number) => !taken.some((t) => t.row === row && a < t.z && z > t.a)
@@ -72,8 +76,8 @@ export function Day() {
     const h = tall(k)
     const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', u?.right && 'ra'].filter(Boolean).join(' ')
     out.push([e.time, (
-      <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
-        <button data-ed={e.id} onClick={() => openId(e.id)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`} style={{ fontStretch: Math.max(82, Math.min(118, 76 + e.dur * 18)) + '%' }}>
+      <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--z': k - l, '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
+        <button data-ed={e.id} onClick={() => openId(e.id)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
           {k === 1 && e.kind !== 'task' && <><span className="fl l" /><span className="fl r" /></>}
           <span className="n">{e.name}</span>{' '}
           <span className="t">{short(e.from)} to {clock(e.until)}</span>

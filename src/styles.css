@@ -54,7 +54,7 @@ h1{font-size:42px;line-height:1.1;font-weight:620;letter-spacing:-.02em;max-widt
 #line{position:relative;height:210px}
 #line::before{content:"";position:absolute;top:104px;height:4px;left:calc(-1*var(--pad));right:calc(-1*var(--pad));background:var(--ink)}
 #line>li{position:absolute;left:calc(var(--s)*100%);width:calc(var(--d)*100%)}
-#line .ev{z-index:1;top:var(--y,66px);height:var(--b,80px)}
+#line .ev{z-index:var(--z,1);top:var(--y,66px);height:var(--b,80px)}
 .ev button{position:relative;display:flex;flex-direction:column;justify-content:center;width:100%;height:100%;min-height:26px;background:var(--ink);color:var(--ground);border-radius:14px;padding:0 13px;line-height:1.14;font-size:16px;font-weight:620}
 .ev .n{overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .ev .t{font-weight:400;font-size:14px;margin-top:3px;white-space:nowrap;overflow:hidden}
@@ -152,3 +152,5 @@ footer{padding:0 var(--pad) 24px}dialog p a{color:inherit}
 #stat:empty{padding:0}
 /* Added: the days an event repeats on. */
 .days{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(7,1fr)}.days legend{font-weight:550;padding:0}.days label{justify-items:center;min-height:56px;padding-top:6px;font-size:15px;cursor:pointer}.days input{width:24px;height:24px;margin:0;accent-color:var(--ink)}.days p{grid-column:1/-1;margin:4px 0 0}
+/* Added: short events have a little less padding, so more names fit. A stem passes behind the events above its own. */
+.ev.s button{padding:0 10px}#line{isolation:isolate}#line .nw{z-index:99}
