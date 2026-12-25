@@ -71,7 +71,7 @@ test('plans a to-do into a free gap and by Find time', async ({ page }) => {
   await start(page)
   await page.getByRole('button', { name: /^Free until 1 pm/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Charge the camera' }).click()
-  await expect(page.locator('#line').getByRole('button', { name: 'Charge the camera, 10:30 am to 11 am' })).toBeVisible()
+  await expect(page.locator('#line').getByRole('button', { name: 'Charge the camera, 10:30 to 11 am' })).toBeVisible()
   await page.getByRole('button', { name: 'Find time for Swap the printer filament' }).click()
   await expect(page.locator('#toast')).toContainText('Swap the printer filament: today at 11 am')
 })
@@ -176,7 +176,7 @@ test('reads Google Calendar through the script, then says when it is out of date
   await expect(page.getByRole('dialog')).toContainText('Connected, 2 calendars. Updated 10:20 am.')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.locator('#stat')).toContainText('One calendar couldn’t be read')
-  await page.locator('#line').getByRole('button', { name: 'Dentist <i>, 1 pm to 2 pm' }).click()
+  await page.locator('#line').getByRole('button', { name: 'Dentist <i>, 1 to 2 pm' }).click()
   await expect(page.getByRole('link', { name: 'Join the call' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open in Google' })).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -288,4 +288,16 @@ test('shows the homelab only when something is wrong', async ({ page }) => {
   reply = { down: [] }
   await minutes(3)
   await expect(line).toHaveCount(0)
+})
+test('a packed day stays readable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ev = Array.from({ length: 40 }, (_, i) => ({ id: 'g:c|' + i, cal: 'c', name: ['Sync', 'Review of the plan', 'One on one', 'Dentist appointment'][i % 4] + ' ' + i, date: '2026-12-25', time: 7 + (i * 0.37) % 14, dur: [0.25, 0.5, 1, 1.5][i % 4] }))
+    localStorage['mb-items'] = '{}'
+    localStorage['mb-gcal'] = JSON.stringify({ at: 2, cals: [{ id: 'c', name: 'C' }], ev })
+  })
+  await start(page, true)
+  const button = page.locator('#line .ev button').last()
+  const said = (await button.getAttribute('aria-label'))!.replace(',', '')
+  expect(said).toBe(`${await button.locator('.n').textContent()} ${await button.locator('.t').textContent()}`)
+  if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(600)
 })

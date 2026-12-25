@@ -53,7 +53,8 @@ export function Day() {
       const clear = (row: number) => !taken.some((t) => t.row === row && a < t.z && z > t.a)
       // A stem may not run through another name, nor another stem through this one.
       const clean = (row: number) => clear(row) && !taken.some((t) => (t.row > row && t.x > a && t.x < z) || (t.row < row && x > t.a && x < t.z))
-      const row = rows.find(clean), hidden = over.some((o) => e.time + e.dur * at >= o.time && e.time + e.dur * at <= o.time + o.dur)
+      // Past six rows, a crossed stem is better than a taller page.
+      const row = rows.slice(0, 6).find(clean), hidden = over.some((o) => e.time + e.dur * at >= o.time && e.time + e.dur * at <= o.time + o.dur)
       // Best: nothing crossed. Then: rising from a part of the event that nothing above it covers.
       return { at, x, a, z, right, row: row ?? rows.find(clear)!, cost: (row == null ? 2 : 0) + (hidden ? 1 : 0) }
     })
@@ -72,9 +73,9 @@ export function Day() {
     const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', u?.right && 'ra'].filter(Boolean).join(' ')
     out.push([e.time, (
       <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
-        <button data-ed={e.id} onClick={() => openId(e.id)} title={e.name} aria-label={`${e.name}, ${clock(e.from)} to ${clock(e.until)}`} style={{ fontStretch: Math.max(82, Math.min(118, 76 + e.dur * 18)) + '%' }}>
+        <button data-ed={e.id} onClick={() => openId(e.id)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`} style={{ fontStretch: Math.max(82, Math.min(118, 76 + e.dur * 18)) + '%' }}>
           {k === 1 && e.kind !== 'task' && <><span className="fl l" /><span className="fl r" /></>}
-          <span className="n">{e.name}</span>
+          <span className="n">{e.name}</span>{' '}
           <span className="t">{short(e.from)} to {clock(e.until)}</span>
         </button>
       </li>
