@@ -5,8 +5,8 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 ## Changes to the spec, from Sunny
 - Hosted on **Vercel**, deployed from `main`. This replaces GitHub Pages, Firebase Hosting and the deploy Action.
 - The repo stays public for now. Never commit real items, bills, calendar data or an export.
-- **Firebase is on hold**, so sign-in and sync are too. Data lives in this browser's local storage.
-- Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only so far; writing comes after Sunny has tested reading.
+- **No Firebase, no sign-in and no device sync**, by choice. Data lives in this browser's local storage, with a backup file saved and restored by hand in Settings.
+- Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only, by choice. Do not add calendar writing.
 
 ## Stack
 Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a few browser checks. Ask before adding any dependency.

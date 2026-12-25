@@ -23,6 +23,10 @@ A small script runs as you and reads your calendars. It answers only requests th
 
 If the key gets out, run `newKey` again. That locks out every device until you enter the new one. After changing the script, use Deploy, Manage deployments, Edit, New version, so the address stays the same.
 
+## Backup
+
+Everything but the calendar is saved in one browser. Settings, at the foot of the page, saves it to a file and restores it. The file leaves out the calendar key. Restoring adds to what is there, so it also copies one device to another.
+
 ## Market dates
 
 Each December, copy `src/market/2027.json` to the next year and replace the dates from the pages listed in it.

@@ -1,15 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useApp } from '../app'
-import { clock, nowIn } from '../logic/dates'
+import { clock, fmt, nowIn } from '../logic/dates'
 import type { Place } from '../logic/types'
-import { disconnect, patch, useStore } from '../store'
+import { backupText, disconnect, local, patch, restoreBackup, useStore } from '../store'
 import { findPlace, syncGoogle, syncWeather } from '../sync'
 import { Close, Field } from './Dialogs'
 
 const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
 
 export function Settings() {
-  const { b } = useApp(), { prefs, conn, link, gcal } = useStore()
+  const { b, toast, open } = useApp(), file = useRef<HTMLInputElement>(null), [when, setWhen] = useState(() => local.get('backup', '')), [wrong, setWrong] = useState('')
+  const { prefs, conn, link, gcal } = useStore()
   const [found, setFound] = useState<Place[] | 'none' | 'failed' | null>(null), [bad, setBad] = useState('')
 
   async function town(e: FormEvent<HTMLFormElement>) {
@@ -22,6 +23,30 @@ export function Settings() {
     patch({ prefs: { ...prefs, place } })
     setFound(null)
     void syncWeather(true)
+  }
+  async function save() {
+    const f = new File([backupText()], `morning-board-${b.T}.json`, { type: 'application/json' })
+    // On a phone, the share sheet offers Files and Drive. Where it can't take the file, download it.
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f] }) } catch { return } // They closed the sheet.
+    } else {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(f)
+      a.download = f.name
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 60e3)
+    }
+    local.set('backup', b.T)
+    setWhen(b.T)
+  }
+  async function load(f?: File) {
+    if (!f) return
+    try {
+      const r = restoreBackup(await f.text())
+      if (!r) return setWrong('Not restored. This browser’s storage is full or blocked.')
+      open(null)
+      toast(`Restored ${r.count} ${r.count === 1 ? 'thing' : 'things'}${r.skipped ? `, skipped ${r.skipped} that couldn’t be read` : ''}`, r.undo)
+    } catch { setWrong('That file isn’t a backup of this board.') }
   }
   function connect(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -63,6 +88,15 @@ export function Settings() {
         <div className="act"><button className="ok">Connect</button></div>
       </form>
     )}
+    <h3>Backup</h3>
+    <p>Your to-dos, bills and notes are saved in this browser only. {when ? `Last backup ${fmt(when, { month: 'long', day: 'numeric' })}.` : 'There is no backup yet.'}</p>
+    <div className="act">
+      <button onClick={() => void save()}>Save a backup</button>
+      <button onClick={() => file.current!.click()}>Restore from a file</button>
+      <input ref={file} type="file" accept=".json,application/json" aria-label="Backup file" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} />
+    </div>
+    {wrong && <p role="alert">{wrong}</p>}
+
     <div className="act" style={{ marginTop: 20 }}><Close /></div>
   </>
 }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { readBackup, writeBackup } from './logic/backup'
 import { nowIn } from './logic/dates'
 import type { Feeds, GCal, Item, Items, Prefs } from './logic/types'
 import { sample } from './sample'
@@ -50,7 +51,7 @@ addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== '
 
 export const get = () => state
 /** Changes settings or feeds, and saves everything but the passing state of the link. */
-export function patch(next: Partial<Pick<State, 'gcal' | 'feeds' | 'prefs' | 'conn' | 'link'>>) {
+export function patch(next: Partial<Pick<State, 'gcal' | 'feeds' | 'prefs' | 'hide' | 'conn' | 'link'>>) {
   for (const [k, v] of Object.entries(next)) if (k !== 'link') local.set(k, v)
   emit(next)
 }
@@ -78,6 +79,7 @@ export function setHide(cal: string, hidden: boolean) {
 }
 export function setMode(mode: State['mode']) {
   document.documentElement.dataset.mode = mode
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = mode === 'dark' ? '#0C2A30' : '#D3DEE0'
   local.set('mode', mode)
   emit({ mode })
 }
@@ -90,4 +92,22 @@ export function clearSamples(): (() => void) | null {
   patch({ gcal: gcal.sample ? noCal : gcal, feeds: feeds.sample ? { weather: feeds.weather?.at ? feeds.weather : undefined } : feeds })
   return () => { restore(back); patch({ gcal, feeds }) }
 }
+export const backupText = () => writeBackup(state, nowIn().T)
+/**
+ * Adds a backup to what is here. The same item is replaced by the one in the file, and nothing else is removed but
+ * the examples and a second payday. Throws when the file is not a backup. Null when nothing could be saved.
+ */
+export function restoreBackup(text: string): { count: number; skipped: number; undo: () => void } | null {
+  const file = readBackup(text), { prefs, hide } = state, added = Object.entries(file.items)
+  const unclear = clearSamples()
+  if (!unclear) return null
+  const twice = added.some(([, v]) => v.kind === 'payday') ? Object.keys(state.items).filter((id) => state.items[id]!.kind === 'payday' && !file.items[id]) : []
+  const back = put([...twice.map((id): [string, null] => [id, null]), ...added])
+  if (!back) { unclear(); return null }
+  patch({ prefs: { ...prefs, ...file.prefs }, hide: { ...hide, ...file.hide } })
+  return { count: added.length, skipped: file.skipped, undo: () => { restore(back); patch({ prefs, hide }); unclear() } }
+}
+// Asks the browser not to clear this page's data when space runs low, once there is something to lose.
+if (Object.values(state.items).some((v) => !v.sample)) void navigator.storage?.persist?.()
+
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)

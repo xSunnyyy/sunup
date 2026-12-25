@@ -14,7 +14,6 @@ export function Status() {
   const retry = <button className="lk" onClick={() => void syncGoogle(true)}>Retry</button>
   return (
     <div id="stat" role="status">
-      <span>Saving on this device only.</span>
       {link === 'off' && <span>Google Calendar refused the key. <button className="lk" onClick={() => open({ is: 'settings' })}>Settings</button></span>}
       {old && link !== 'off' && <span>Calendar last updated {old.T === b.T ? '' : rel(old.T, b.T) + ' at '}{clock(old.N)}. {retry}</span>}
       {!old && link === 'slow' && <span>Google Calendar didn’t answer. {retry}</span>}
