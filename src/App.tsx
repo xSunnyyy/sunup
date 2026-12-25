@@ -54,7 +54,7 @@ export function App() {
     },
     openId(id, on) {
       const v = item(id)
-      if (v) open({ is: 'edit', id, kind: v.kind, on: v.kind === 'bill' ? on ?? b.comingUp(id) : undefined })
+      if (v) open({ is: 'edit', id, kind: v.kind, on: v.kind === 'bill' || v.kind === 'event' ? on ?? b.comingUp(id) : undefined })
       else open({ is: 'peek', id })
     },
     commit(changes, message) {

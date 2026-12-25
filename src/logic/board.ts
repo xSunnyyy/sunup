@@ -15,7 +15,8 @@ export interface Timed {
   /** The real start and end. The end passes 24 when it runs into the next day. */
   from: number
   until: number
-  /** It began on an earlier day. */
+  /** The day it began, which `cont` says was an earlier one. */
+  on: string
   cont: boolean
   done?: string | null
   free?: boolean
@@ -79,7 +80,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     for (let k = 0; k * 24 < until - 1e-6; k++) {
       if (!on(plus(s, -k))) continue
       const time = k ? 0 : e.time
-      out.push({ id: e.id, kind, name: e.name, done: e.done, free: e.free, time, dur: Math.min(24, until - k * 24) - time, from: e.time, until: until - k * 24, cont: k > 0 })
+      out.push({ id: e.id, kind, name: e.name, done: e.done, free: e.free, time, dur: Math.min(24, until - k * 24) - time, from: e.time, until: until - k * 24, cont: k > 0, on: plus(s, -k) })
     }
     return out
   }
@@ -94,13 +95,13 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     return r
   }
   const whole = (s: string) => [
-    ...events.filter((e) => {
-      if (e.time != null) return false
-      for (let i = 0, n = diff(e.last || e.date, e.date); i <= n; i++) if (hits(e, plus(s, -i))) return true
-      return false
+    ...events.flatMap((e) => {
+      if (e.time != null) return []
+      for (let i = 0, n = diff(e.last || e.date, e.date); i <= n; i++) if (hits(e, plus(s, -i))) return [{ ...e, on: plus(s, -i) }]
+      return []
     }),
-    ...gday(s).filter((e) => e.time == null),
-  ].map(({ id, name }) => ({ id, name }))
+    ...gday(s).filter((e) => e.time == null).map((e) => ({ ...e, on: e.date })),
+  ].map(({ id, name, on }) => ({ id, name, on }))
 
   /** Free stretches between two times on a day. */
   function gaps(s: string, from: number, to: number) {
@@ -257,8 +258,8 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, wet, say, usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
     rough: (s: string) => rough(W(s)),
     billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
-    /** The occurrence of a repeating bill that an edit is about when none was picked. */
-    comingUp: (id: string) => { const b = bills.find((x) => x.id === id); return b?.repeat ? occ(b, T, plus(T, 400))[0] ?? b.date : undefined },
+    /** The occurrence of a repeating bill or event that an edit is about when none was picked: the next, or else the last. */
+    comingUp: (id: string) => { const b = [...bills, ...events].find((x) => x.id === id); return b?.repeat ? occ(b, T, plus(T, 400))[0] ?? occ(b, b.date, T).at(-1) ?? b.date : undefined },
     isPayday: (s: string) => !!payday && paidOn(payday, s),
     /** Untimed to-dos on a day. */
     loose: (s: string) => taskRows.filter((t) => (t.date === s || (!!t.repeat && s > T && hits(t, s))) && !t.done && t.time == null).length,

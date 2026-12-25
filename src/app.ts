@@ -19,7 +19,7 @@ export interface App {
   setWk: (s: string) => void
   show: (s: string) => void
   open: (d: Dlg | null) => void
-  /** Opens whatever this id is: an item to edit or a calendar event to look at. `on` is the due date of a repeating bill. */
+  /** Opens whatever this id is: an item to edit or a calendar event to look at. `on` is which day of a repeating bill or event. */
   openId: (id: string, on?: string) => void
   /** Saves, then offers to undo. False when the browser refused to save. */
   commit: (changes: [string, Item | null][], message: string) => boolean

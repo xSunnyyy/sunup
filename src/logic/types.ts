@@ -25,7 +25,7 @@ export interface Item {
   auto?: boolean
   /** Due date -> the day it was marked paid. */
   paid?: Record<string, string>
-  /** Repeating bill: dates taken out of the series, and the last day it runs. */
+  /** Repeating bill or event: dates taken out of the series, and the last day it runs. */
   skip?: string[]
   until?: string | null
   /** Payday: paid on the previous business day when it lands on a weekend or bank holiday. */

@@ -77,7 +77,7 @@ export function Day() {
     const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', u?.right && 'ra'].filter(Boolean).join(' ')
     out.push([e.time, (
       <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--z': k - l, '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
-        <button data-ed={e.id} onClick={() => openId(e.id)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
+        <button data-ed={e.id} onClick={() => openId(e.id, e.on)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
           {k === 1 && e.kind !== 'task' && <><span className="fl l" /><span className="fl r" /></>}
           <span className="n">{e.name}</span>{' '}
           <span className="t">{short(e.from)} to {clock(e.until)}</span>
@@ -109,7 +109,7 @@ export function Day() {
       </div>
       <ol id="line" ref={line} style={extra ? { marginTop: extra } : undefined}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
       <div id="also">
-        {b.whole(sel).map((e) => <button key={e.id} data-ed={e.id} onClick={() => openId(e.id)}>{e.name}</button>)}
+        {b.whole(sel).map((e) => <button key={e.id} data-ed={e.id} onClick={() => openId(e.id, e.on)}>{e.name}</button>)}
         {b.billsOn(sel).map((x) => <button key={x.id} className="beet" data-ed={x.id} onClick={() => openId(x.id, sel)}>{x.name} {x.auto ? 'on autopay' : 'due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</button>)}
         {b.isPayday(sel) && <span>Payday</span>}
         {MKT[sel] && <span className="q">{MKT[sel]}</span>}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useApp, type Dlg } from '../app'
 import { DAYS, LABEL } from '../logic/board'
-import { D, clock, diff, fmt, pad, plus, span } from '../logic/dates'
+import { D, cap, clock, diff, fmt, pad, plus, span } from '../logic/dates'
 import type { Item, Kind, Repeat } from '../logic/types'
 import { dropLater, dropOne, editLater, editOne } from '../logic/series'
 import { fits, nextOf } from '../logic/repeat'
@@ -44,17 +44,19 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
   const { b, sel, open, show, commit } = useApp()
   // Read once: a change arriving from another tab must not alter the form being typed in.
   const [old] = useState(() => (id ? item(id) : undefined))
-  // One date of a repeating bill. Saving or deleting it asks how far the change goes.
-  const due = k === 'bill' && old?.repeat ? on : undefined
+  // One date of a repeating bill or event. Saving or deleting it asks how far the change goes.
+  const due = (k === 'bill' || k === 'event') && old?.repeat ? on : undefined
   const [days, setDays] = useState(old?.repeat === 'days' ? old.days ?? [] : null)
   const [ask, setAsk] = useState<Item | 'delete' | null>(null)
-  const v: Item = old ? { ...old, date: due ?? old.date } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
+  const v: Item = old ? { ...old, date: due ?? old.date, last: due && old.last ? plus(old.last, diff(due, old.date!)) : old.last } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
   const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday'
 
   function finish(x: Item | 'delete', all: boolean) {
     const args = [id!, old!, due!] as const, y = newId()
     const ok = x === 'delete' ? commit((all ? dropLater : dropOne)(...args), 'Deleted') : commit((all ? editLater : editOne)(...args, x, y), 'Saved')
-    if (ok) open(null)
+    if (!ok) return
+    open(null)
+    if (x !== 'delete' && x.kind === 'event') show(x.date!)
   }
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -73,9 +75,9 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
       if (days && !(same && (due || date === v.date)) && !fits({ ...x, date }, date)) x.date = nextOf({ ...x, date }, date)!
       x.dom = x.repeat === 'monthly' ? (v.date === date && old?.dom) || D(date).getUTCDate() : null
       if (old && (old.date !== date || !x.repeat)) { x.anchor = null; x.was = null }
-      if (k === 'event' && old?.last) {
+      if (k === 'event' && v.last) {
         // Moving the first day moves the last one with it, unless that was changed too.
-        const last = get('last') !== old.last ? get('last')! : plus(old.last, diff(date, old.date!))
+        const last = get('last') !== v.last ? get('last')! : plus(v.last, diff(date, v.date!))
         x.last = !get('time') && last > date ? last : null
       }
     }
@@ -85,7 +87,8 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
     if (k === 'payday') x.early = data.has('early')
     if (due) {
       if (x.repeat !== old!.repeat || `${x.days}` !== `${old!.days}`) return finish(x, true) // A new pattern can only mean from here on.
-      if (x.name === v.name && x.date === due && x.amount === (v.amount ?? null) && x.auto === !!v.auto) return open(null)
+      const says = (i: Item) => [i.name, i.date, i.last ?? '', hm(i.time), i.time == null ? '' : i.dur, i.amount ?? '', !!i.auto].join('|')
+      if (says(x) === says(v)) return open(null)
       return setAsk(x)
     }
     if (x.kind === 'task' && !x.date) x.date = b.T
@@ -97,7 +100,7 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
     {ask && <>
       <h2>{ask === 'delete' ? 'Delete' : 'Change'} {v.name}</h2>
       <p className="q" style={{ margin: '4px 0 12px' }}>It repeats. How far should this go?</p>
-      <button className="pick" autoFocus onClick={() => finish(ask, false)}>Just this one<small>Due {b.rel(due!)}</small></button>
+      <button className="pick" autoFocus onClick={() => finish(ask, false)}>Just this one<small>{k === 'bill' ? 'Due ' + b.rel(due!) : cap(b.rel(due!))}</small></button>
       <button className="pick" onClick={() => finish(ask, true)}>This and later ones<small>Earlier ones stay as they are</small></button>
       <div className="act" style={{ marginTop: 12 }}><button type="button" onClick={() => setAsk(null)}>Back</button></div>
     </>}

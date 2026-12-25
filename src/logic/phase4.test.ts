@@ -102,3 +102,27 @@ it('warns in December when next year is missing', () => {
   expect(MKT['2027-11-26']).toBe('US markets close early, 1 pm')
   expect([marketStale('2026-12-25'), marketStale('2027-06-01'), marketStale('2027-12-01'), marketStale('2028-01-05')]).toEqual([false, false, true, true])
 })
+
+describe('repeating events', () => {
+  const old: Item = { kind: 'event', name: 'Standup', date: '2026-12-28', time: 9.5, dur: 0.25, repeat: 'days', days: [1, 2, 3, 4] }
+  const days = (v: Item) => occ({ ...v, date: v.date! }, '2026-12-28', '2027-01-07')
+  it('skips one day', () => expect(days(dropOne('x', old, '2026-12-30')[0]![1]!)).toEqual(['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07']))
+  it('moves one day and leaves the rest', () => {
+    const [[, a], [, b]] = editOne('x', old, '2026-12-30', { ...old, date: '2027-01-01', time: 11 }, 'y') as [[string, Item], [string, Item]]
+    expect(days(a)).not.toContain('2026-12-30')
+    expect(days(b)).toEqual(['2027-01-01'])
+    expect(b.paid).toBeUndefined()
+  })
+  it('leaves nothing behind when every earlier day was skipped', () => {
+    const skipped = { ...old, skip: ['2026-12-28', '2026-12-29'] }
+    expect(dropLater('x', skipped, '2026-12-30')).toEqual([['x', null]])
+    expect(editLater('x', skipped, '2026-12-30', { ...skipped, date: '2026-12-30', time: 10 }, 'y')).toHaveLength(1)
+  })
+  it('knows which day an event began', () => {
+    const items = { a: { ...old, time: 23, dur: 2, repeat: 'daily' as const }, b: { kind: 'event' as const, name: 'Trip', date: '2026-12-28', last: '2026-12-30' } }
+    const b = makeBoard({ items, G: { at: 0, cals: [], ev: [] }, feeds: {}, hide: {}, T: '2026-12-28', N: 9 })
+    expect(b.timed('2026-12-30').map((e) => e.on)).toEqual(['2026-12-29', '2026-12-30'])
+    expect(b.whole('2026-12-30')[0]!.on).toBe('2026-12-28')
+    expect(b.comingUp('a')).toBe('2026-12-28')
+  })
+})
