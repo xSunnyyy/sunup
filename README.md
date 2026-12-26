@@ -144,3 +144,7 @@ npm run e2e      # check it in a browser, after: npx playwright install chromium
 ```
 
 Vercel deploys every push to `main`, and runs the logic tests first. `docs/SPEC.md` is the original plan, and `CLAUDE.md` lists what has changed since.
+
+## License
+
+[MIT](LICENSE). The Archivo font has its own license, the [SIL Open Font License](src/fonts/OFL.txt).
