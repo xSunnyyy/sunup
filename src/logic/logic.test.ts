@@ -135,6 +135,8 @@ describe('repeats', () => {
   })
 })
 
+it('starts an every-weekday event on a weekday', () => expect(parse('lunch every weekday 12:15pm', '2026-12-26', 16)).toMatchObject({ kind: 'event', repeat: 'weekdays', date: '2026-12-28' }))
+
 describe('now in New York', () => {
   it.each([
     ['2026-12-26T04:59:00Z', '2026-12-25', 23 + 59 / 60],

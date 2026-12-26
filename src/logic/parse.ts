@@ -193,7 +193,7 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
     if (rule.dom) it.dom = rule.dom
     if (rule.days) it.days = rule.days
     // With no date given, start on a day the pattern allows rather than on today.
-    if (repeat === 'days' || (repeat === 'weekdays' && kind === 'task') || (repeat === 'semimonthly' && !date)) if (!fits(rule, base)) it.date = nextOf(rule, base) ?? base
+    if (repeat === 'days' || repeat === 'weekdays' || (repeat === 'semimonthly' && !date)) if (!fits(rule, base)) it.date = nextOf(rule, base) ?? base
   }
   if (kind === 'event' && tonight && time == null) time = 19
   if ((kind === 'event' || kind === 'task') && time != null) { it.time = time; it.dur = dur || (kind === 'task' ? 0.5 : 1) }
