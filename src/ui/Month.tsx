@@ -31,13 +31,16 @@ export function Month() {
       <div className="dow" aria-hidden="true">{days.slice(0, 7).map((s) => <span key={s}>{fmt(s, { weekday: 'short' })}</span>)}</div>
       <div className="grid" ref={grid}>
         {days.map((s) => {
-          const things = b.timed(s).filter((e) => !e.cont).length + b.whole(s).length + b.loose(s), due = b.billsOn(s).length
+          const timed = b.timed(s).filter((e) => !e.cont), todo = b.loose(s) + timed.filter((e) => e.kind === 'task').length, due = b.billsOn(s).length
+          const events = timed.filter((e) => e.kind !== 'task').length + b.whole(s).length, things = events + todo
+          // A bill or a to-do keeps its dot on a day full of events.
+          const dots = [...Array<string>(Math.max(0, Math.min(events, 3 - +!!due - +!!todo))).fill('event'), ...(todo ? ['task'] : []), ...(due ? ['bill'] : [])]
           const says = [fmt(s, { weekday: 'long', month: 'long', day: 'numeric' }), s === T && 'today', things && `${things} thing${things > 1 ? 's' : ''}`, due && `${due} bill${due > 1 ? 's' : ''} due`].filter(Boolean).join(', ')
           return (
             <button key={s} className={s.startsWith(m) ? 'd' : 'd out'} aria-label={says} aria-pressed={s === sel} aria-current={s === T ? 'date' : undefined}
               tabIndex={s === (days.includes(sel) ? sel : first) ? 0 : -1} onKeyDown={(e) => key(e, s)} onClick={() => { show(s); scrollToDay() }}>
               <span>{D(s).getUTCDate()}</span>
-              <i aria-hidden="true">{Array.from({ length: Math.min(3, things + due) }, (_, i) => <u key={i} />)}</i>
+              <i aria-hidden="true">{dots.map((k, i) => <u key={i} className={k} />)}</i>
             </button>
           )
         })}
