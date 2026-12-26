@@ -122,7 +122,7 @@ export function setHide(cal: string, hidden: boolean) {
 }
 export function setMode(mode: State['mode']) {
   document.documentElement.dataset.mode = mode
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = mode === 'dark' ? '#0C2A30' : '#D3DEE0'
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = mode === 'dark' ? '#2F3A4D' : '#172033'
   local.set('mode', mode)
   emit({ mode })
 }

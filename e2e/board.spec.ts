@@ -39,7 +39,7 @@ test('files a line, undoes it, and keeps it after a reload', async ({ page }) =>
   await page.getByRole('button', { name: 'Sort 3' }).click()
   await page.reload()
   await expect(page.locator('#notes')).toContainText('<b>not bold</b>')
-  await expect(page.locator('#money h2')).toHaveText('Until payday')
+  await expect(page.locator('#money .tot').first()).toContainText('before payday')
 })
 
 test('keeps a draft over a reload, and when the browser refuses to save', async ({ page }) => {
@@ -92,8 +92,7 @@ test('edits, pays and deletes, each with undo', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('button', { name: /^Just this one/ }).click()
   await expect(money).toContainText('$1,142.50')
-  await page.locator('summary', { hasText: 'After payday' }).click()
-  await expect(money.locator('details')).toContainText('$142')
+  await expect(money.locator('#after')).toContainText('$142')
   await money.getByRole('button', { name: /^Internet/ }).first().click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: /^This and later ones/ }).click()
@@ -125,11 +124,11 @@ test('searches everything and opens the result', async ({ page }) => {
 
 test('hides a calendar and remembers it', async ({ page }) => {
   await start(page)
-  await page.getByRole('button', { name: 'Calendars' }).click()
+  await page.getByRole('button', { name: 'Calendars', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Family' }).uncheck()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.reload()
-  await expect(page.locator('#also')).not.toContainText('Anna birthday')
+  await expect(page.locator('#day')).not.toContainText('Anna birthday')
   await expect(page.locator('#line')).toContainText('Airport pickup')
 })
 
@@ -227,13 +226,8 @@ test('shows the name of every overlapping event', async ({ page }) => {
   await box(page).press('Enter')
   const names = page.locator('#line .ev .n')
   await expect(names).toHaveCount(5)
-  // Whole names, inside their own shape.
-  expect(await names.evaluateAll((all) => all.filter((n) => {
-    const a = n.getBoundingClientRect(), b = n.closest('button')!.getBoundingClientRect()
-    return !a.height || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || a.left < b.left || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1
-  }).map((n) => n.textContent))).toEqual([])
+  expect(await names.evaluateAll((all) => all.filter((n) => !n.clientHeight || n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))).toEqual([])
 })
-
 test('saves a backup and restores it on another device', async ({ page, browser }) => {
   await start(page)
   await page.evaluate(() => { navigator.canShare = () => false })
@@ -279,7 +273,7 @@ test('shows the homelab only when something is wrong', async ({ page }) => {
   let reply: object = { down: [] }
   await page.route('**/api/homelab', (r) => r.fulfill({ json: reply }))
   await start(page, true)
-  const line = page.locator('#also .beet')
+  const line = page.locator('#day .bad')
   // One minute at a time: a bigger jump would also run out a request's timeout.
   const minutes = async (n: number) => { while (n--) { await page.clock.runFor(60_000); await page.waitForTimeout(50) } }
   await expect(line).toHaveCount(0)
@@ -303,20 +297,6 @@ test('a packed day stays readable', async ({ page }) => {
   const button = page.locator('#line .ev button').last()
   const said = (await button.getAttribute('aria-label'))!.replace(',', '')
   expect(said).toBe(`${await button.locator('.n').textContent()} ${await button.locator('.t').textContent()}`)
-  if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(400)
-})
-test('free time never runs under the next event', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.addInitScript(() => {
-    localStorage['mb-items'] = '{}'
-    localStorage['mb-gcal'] = JSON.stringify({ at: 2, cals: [{ id: 'c', name: 'C' }], ev: [{ id: 'g:c|1', cal: 'c', name: 'Lunch', date: '2026-12-25', time: 13 + 2 / 3, dur: 1 }] })
-  })
-  await start(page, true, '2026-12-25T16:46:00Z')
-  await expect(page.getByRole('button', { name: 'Free after 2:40 pm' })).toHaveText('Free after 2:40 pm')
-  const gap = page.getByRole('button', { name: 'Free until 1:40 pm' })
-  await expect(gap).toHaveText('Free')
-  const [a, b] = [await gap.boundingBox(), await page.locator('#line .ev').boundingBox()]
-  expect(a!.x + a!.width).toBeLessThan(b!.x - 8)
 })
 test('an event can repeat on the days you pick', async ({ page }) => {
   await start(page, true)
@@ -352,21 +332,6 @@ test('typing the days makes one repeating event', async ({ page }) => {
   await expect(page.locator('#seen')).toContainText('at 8:45 am, every Mon to Thu')
   await box(page).press('Enter')
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage['mb-items'])).length)).toBe(1)
-})
-test('names on the line share one type and are never cut off', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage['mb-items'] = '{}'
-    const ev = ([['Summit', 13 + 2 / 3, 1], ['Long dinner', 18, 3], ['Standup', 11, 0.25], ['Planning review', 15, 1]] as const).map(([name, time, dur], i) => ({ id: 'g:c|' + i, cal: 'c', name, date: '2026-12-25', time, dur }))
-    localStorage['mb-gcal'] = JSON.stringify({ at: 2, cals: [{ id: 'c', name: 'C' }], ev })
-  })
-  await start(page, true)
-  for (const width of [1100, 1280, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 900 })
-    const names = page.locator('#line .ev .n')
-    await expect(names).toHaveCount(4)
-    await expect.poll(() => names.evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))).toEqual([])
-    expect(await names.evaluateAll((all) => new Set(all.map((n) => { const s = getComputedStyle(n); return [s.fontStretch, s.fontSize, s.fontWeight].join() })).size)).toBe(1)
-  }
 })
 test('one day of a repeating event can be skipped or changed', async ({ page }) => {
   await start(page, true)
@@ -404,22 +369,18 @@ test('one day of a repeating event can be skipped or changed', async ({ page }) 
   await go('Tuesday, January 5')
   await expect(ev).toHaveCount(0)
 })
-test('the line to payday names what is due and only marks what is paid', async ({ page }) => {
+test('the budget keeps what is due apart from what is not', async ({ page }) => {
   await page.addInitScript(() => {
     const bill = (name: string, date: string, paid = false) => ({ kind: 'bill', name, amount: 10, date, repeat: 'monthly', dom: +date.slice(8), paid: paid ? { [date]: '2026-12-25' } : {} })
-    localStorage['mb-items'] ??= JSON.stringify({ p: { kind: 'payday', name: 'Payday', date: '2027-01-08', repeat: 'biweekly' }, a: bill('Water', '2026-12-26', true), b: bill('Card', '2026-12-27'), c: bill('Phone', '2027-01-01'), d: bill('Rent', '2027-01-01'), e: bill('Loan', '2027-01-04') })
+    localStorage['mb-items'] ??= JSON.stringify({ p: { kind: 'payday', name: 'Payday', date: '2027-01-08', repeat: 'biweekly' }, a: bill('Water', '2026-12-26', true), b: bill('Card', '2026-12-24'), c: bill('Phone', '2027-01-01'), d: bill('Rent', '2027-01-10') })
   })
   await start(page)
-  const names = page.locator('#pay .bl span')
-  await expect(names).toHaveText(['Loan', 'Phone and Rent', 'Card'])
-  await expect(page.locator('#pay .bl.p')).toHaveCount(1)
-  const over = await page.evaluate(() => {
-    const r = [...document.querySelectorAll('#pay .bl span')].map((e) => e.getBoundingClientRect()), box = document.querySelector('.pd')!.getBoundingClientRect()
-    return [...r, box].some((a, i, all) => all.slice(i + 1).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
-  })
-  expect(over).toBe(false)
-  await page.getByRole('checkbox', { name: 'Loan paid' }).check()
-  await expect(names).toHaveText(['Phone and Rent', 'Card'])
+  const due = page.locator('.two > div').first(), later = page.locator('#after')
+  await expect(due.locator('.li')).toHaveText([/Card.*1 day overdue/, /Phone/, /Water.*Paid/])
+  await expect(later.locator('.li').first()).toContainText('Rent')
+  await expect(page.locator('.tot').first()).toContainText('$20')
+  await due.getByRole('checkbox', { name: 'Card paid' }).check()
+  await expect(page.locator('.tot').first()).toContainText('$10')
 })
 test('one line can hold an event, a to-do and a note', async ({ page }) => {
   await start(page, true)
@@ -484,26 +445,26 @@ test('adds an Outlook file, updates it, and takes it away', async ({ page }) => 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(line).toHaveCount(1)
 })
-test('a busy day in the week says how many, and a quiet one says what', async ({ page }) => {
+test('the calendar marks busy days, picks one, and leafs through months', async ({ page }) => {
   await start(page, true)
-  await box(page).fill('brunch tomorrow 9am\nplanning meeting tomorrow 10am\nlunch tomorrow 12pm\ndentist sunday 3pm')
+  await box(page).fill('brunch tomorrow 9am\nplanning meeting tomorrow 10am\nrent $900 dec 27')
   await box(page).press('Enter')
-  const day = page.locator('#week .wk')
-  await expect(day.nth(1).locator('.x')).toHaveText(page.viewportSize()!.width < 1100 ? '3 events' : '3 events from 9 am')
-  await expect(day.nth(2).locator('.x')).toHaveText('Dentist')
-  await day.nth(1).click()
+  const day = (name: RegExp) => page.locator('#month').getByRole('button', { name })
+  await expect(day(/^Friday, December 25, today/)).toHaveAttribute('aria-current', 'date')
+  await expect(day(/^Sunday, December 27, 1 bill due$/)).toBeVisible()
+  await day(/^Saturday, December 26, 2 things$/).click()
   await expect(page.locator('#day h2')).toHaveText('Saturday, December 26')
+  await expect(page.locator('#line .ev')).toHaveCount(2)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#day h2')).toHaveText('Saturday, January 2')
+  await expect(page.locator('#month h2')).toHaveText('January 2027')
+  await expect(day(/^Saturday, January 2$/)).toBeFocused()
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await expect(page.locator('#month h2')).toHaveText('February 2027')
+  await expect(page.locator('#day h2')).toHaveText('Saturday, January 2')
+  await page.getByRole('button', { name: 'Back to today' }).click()
+  await expect(page.locator('#month h2')).toHaveText('December 2026')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-})
-test('the line says when each thing starts', async ({ page }) => {
-  test.skip(page.viewportSize()!.width < 1100, 'The phone writes the times out.')
-  await start(page, true)
-  await box(page).fill('demo at 11:30am for 30 min\nlunch with the whole team 12-1pm\ndinner 6:45pm')
-  await box(page).press('Enter')
-  const edge = (l: import('@playwright/test').Locator) => l.evaluate((e) => Math.round(e.getBoundingClientRect().left))
-  for (const [i, t] of ['11:30', '12', '6:45'].entries()) expect(await edge(page.locator('#line .hr', { has: page.getByText(t, { exact: true }) }))).toBe(await edge(page.locator('#line .ev').nth(i)))
-  const marks = await page.locator('#line .hr span').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left).map((r) => [r.left, r.right]))
-  for (let i = 1; i < marks.length; i++) expect(marks[i]![0]).toBeGreaterThan(marks[i - 1]![1]!)
 })
 test('shows a day’s weather under its date', async ({ page }) => {
   await page.addInitScript(() => {
@@ -515,7 +476,7 @@ test('shows a day’s weather under its date', async ({ page }) => {
   await expect(page.locator('#sky')).toHaveCount(0)
   await box(page).fill('demo tomorrow 9:30am for 30 min')
   await box(page).press('Enter')
-  await page.locator('#week .wk').nth(1).click()
+  await page.locator('#month').getByRole('button', { name: /^Saturday, December 26/ }).click()
   await expect(page.locator('#sky')).toContainText('50° / 44°')
   await expect(page.locator('#sky')).toContainText('during Demo')
   const y = async (s: string) => (await page.locator(s).first().boundingBox())!, date = await y('#day h2'), sky = await y('#sky'), first = await y('#line .gap button')

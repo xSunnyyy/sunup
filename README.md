@@ -1,6 +1,6 @@
 # Sunup
 
-A private morning page. It shows today as one line, the week ahead, to-dos, notes, and what is due before payday. Type anything into the box, like "dinner at 8pm, need to get groceries", and each part goes where it belongs.
+A private morning page. It shows a month calendar, the schedule for the day you pick, to-dos, notes, and which bills are due and which are not. Type anything into the box, like "dinner at 8pm, need to get groceries", and each part goes where it belongs.
 
 ![The board with example data](docs/board.png)
 

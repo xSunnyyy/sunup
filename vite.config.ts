@@ -10,8 +10,8 @@ export default defineConfig({
     injectRegister: 'script-defer',
     workbox: { globPatterns: ['**/*.{html,js,css,woff2,png}'], skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
     manifest: {
-      name: 'Morning board', short_name: 'Board', description: 'Today, the week, to-dos and bills on one line.',
-      display: 'standalone', background_color: '#D3DEE0', theme_color: '#D3DEE0',
+      name: 'Morning board', short_name: 'Board', description: 'Your calendar, day, to-dos and bills on one page.',
+      display: 'standalone', background_color: '#172033', theme_color: '#172033',
       icons: [
         { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
         { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

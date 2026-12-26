@@ -10,10 +10,10 @@ import { Dialogs } from './ui/Dialogs'
 import { Dump } from './ui/Dump'
 import { Header } from './ui/Header'
 import { Money } from './ui/Money'
+import { Month } from './ui/Month'
 import { Notes } from './ui/Notes'
 import { Status } from './ui/Status'
 import { Todo } from './ui/Todo'
-import { Week } from './ui/Week'
 
 function useNow(zone?: string) {
   const [now, set] = useState(nowIn)
@@ -28,12 +28,12 @@ function useNow(zone?: string) {
 }
 
 export function App() {
-  const { items, cal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)')
+  const { items, cal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)'), phone = useMedia('(max-width:759px)')
   const b = useMemo(() => makeBoard({ items, G: cal, feeds, hide, T, N, hush: prefs.hush }), [items, cal, feeds, hide, T, N, prefs.hush])
   // The clock ticks each minute; each of these decides for itself whether it is time.
   useEffect(() => { void syncWeather(); void syncGoogle(); void syncHomelab() }, [N, prefs.place, conn])
   // Null means "today", so an open page moves on by itself at midnight.
-  const [day, setDay] = useState<string | null>(null), [week, setWeek] = useState<string | null>(null)
+  const [day, setDay] = useState<string | null>(null)
   const [dlg, open] = useState<Dlg | null>(null)
   const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null)
   const timer = useRef(0)
@@ -44,15 +44,10 @@ export function App() {
     timer.current = window.setTimeout(() => setNote(null), 9e3)
   }, [])
 
-  const sel = day ?? T, wk = week ?? T
+  const sel = day ?? T
   const app: AppCtx = {
-    b, small, sel, wk, open, toast,
-    setWk: (s) => setWeek(s === T ? null : s),
-    show(s) {
-      setDay(s === T ? null : s)
-      const n = (Date.parse(s) - Date.parse(wk)) / 864e5
-      if (n < 0 || n > 6) setWeek(s === T ? null : s)
-    },
+    b, small, sel, open, toast,
+    show: (s) => setDay(s === T ? null : s),
     openId(id, on) {
       const v = item(id)
       if (v) open({ is: 'edit', id, kind: v.kind, on: v.kind === 'bill' || v.kind === 'event' ? on ?? b.comingUp(id) : undefined })
@@ -103,10 +98,11 @@ export function App() {
       <Header />
       <Dump />
       <Status />
-      <Day />
       <main>
-        <div><Todo /><Week /></div>
-        <div><Money /><Notes /></div>
+        {phone ? <><Month /><Day /><Todo /><Money /><Notes /></> : <>
+          <div><Month /><Todo /><Notes /></div>
+          <div><Day /><Money /></div>
+        </>}
       </main>
       <Dialogs dlg={dlg} />
       <div role="status">
