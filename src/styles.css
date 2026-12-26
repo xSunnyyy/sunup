@@ -1,10 +1,10 @@
-/* The palette is Storm Soft: navy #172033, slate #536174, cloud #AAB2BD, ice #EAF2FF, silver #D8E1EA. The night card is a mix of navy and slate. */
+/* The palette: black #0C1519, jungle green #162127, jet #3A3534, coffee #724B39, brass #CF9D7B. The creams are tints of brass. */
 @font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(./fonts/archivo-latin-ext.woff2) format('woff2');unicode-range:U+D, U+20, U+A0, U+100-130, U+132-151, U+154-17F, U+18F, U+192, U+19D, U+1A0-1A1, U+1AF-1B0, U+1C4-1DC, U+1E6-1E7, U+1EA-1EB, U+1FA-21B, U+22A-22D, U+230-233, U+237, U+259, U+272, U+2B9-2BA, U+2BC, U+2C7, U+2C9, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E24-1E25, U+1E62-1E63, U+1E6C-1E6D, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20A1, U+20A3-20A4, U+20A6-20A7, U+20A9, U+20AB, U+20AD, U+20B1-20B2, U+20B5, U+20B9-20BA, U+20BC-20BD, U+2113}
 @font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(./fonts/archivo-latin.woff2) format('woff2');unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 /* Base */
-:root{color-scheme:light;--ground:#D8E1EA;--raised:#EAF2FF;--ink:#172033;--quiet:#536174;--hair:#AAB2BD;--tile:#D8E1EA;--pad:max(20px,calc((100vw - 1280px)/2))}
-:root[data-mode=dark]{color-scheme:dark;--ground:#172033;--raised:#2F3A4D;--ink:#EAF2FF;--quiet:#AAB2BD;--hair:#536174;--tile:#536174}
+:root{color-scheme:light;--ground:#EFDFD3;--raised:#FBF4EE;--ink:#0C1519;--quiet:#724B39;--faint:#724B39;--hair:#DDBDA6;--main:#724B39;--onmain:#FBF4EE;--event:#A9683F;--task:#0C1519;--bill:#724B39;--pad:max(20px,calc((100vw - 1280px)/2))}
+:root[data-mode=dark]{color-scheme:dark;--ground:#0C1519;--raised:#162127;--ink:#F5E8DD;--quiet:#CF9D7B;--faint:#9A7763;--hair:#3A3534;--main:#CF9D7B;--onmain:#0C1519;--event:#CF9D7B;--task:#F5E8DD;--bill:#A5684C}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 16px/1.45 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
 h1,h2,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}[hidden]{display:none!important}
@@ -12,16 +12,18 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;min-height:44px;cursor:pointer;text-align:start}
 h2{font-size:21px;font-weight:650;line-height:1.2}
 .lk{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;font-weight:600}
-.fill{background:var(--ink);color:var(--ground);font-weight:650;border-radius:12px;padding:0 20px}
+.fill{background:var(--main);color:var(--onmain);font-weight:650;border-radius:12px;padding:0 20px}
 .q{color:var(--quiet)}
 /* A problem is a filled label, and says so in words. */
-.bad,.li.over .nm small{background:var(--ink);color:var(--ground);border-radius:7px;padding:2px 9px;font-weight:650}
+.bad,.li.over .nm small{background:#724B39;color:#FBF4EE;border-radius:7px;padding:2px 9px;font-weight:650}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Header */
-header{--ground:#172033;--ink:#EAF2FF;--quiet:#AAB2BD;background:var(--ground);color:var(--ink);padding:20px var(--pad) 58px}
-[data-mode=dark] header{--ground:#2F3A4D}
+header{--ground:#0C1519;--ink:#F5E8DD;--quiet:#CF9D7B;--main:#CF9D7B;--onmain:#0C1519;background:var(--ground);color:var(--ink);padding:20px var(--pad) 58px}
+/* At night the sun sets behind the brain dump. Not on a small screen, where it would sit behind words. */
+[data-mode=dark] header{background:radial-gradient(48% 74% at 80% 106%,#CF9D7B 0,#A87556 16%,#724B39 36%,#3A3534 62%,#162127 84%,#0C1519 100%)}
+@media(max-width:1099px){[data-mode=dark] header{background:#162127}}
 .tools{display:flex;gap:22px;flex:none}#wx{margin-left:10px;font-weight:450}@media(max-width:1099px){#wx{display:block;margin:0}}#ed input[type=search]{width:100%;min-height:50px;border:2px solid var(--quiet);border-radius:12px;padding:8px 14px;background:var(--raised);font-size:18px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:16px;font-weight:550}
 h1{font-size:42px;line-height:1.1;font-weight:620;letter-spacing:-.02em;max-width:30ch;margin:6px 0 14px;text-wrap:balance}
@@ -33,8 +35,9 @@ h1{font-size:42px;line-height:1.1;font-weight:620;letter-spacing:-.02em;max-widt
 @media(max-width:1099px){h1{font-size:31px;margin-top:2px}header{padding-top:10px;padding-bottom:22px}#next p{flex:1 1 100%}}
 
 /* The box */
+[data-mode=dark] #dump{--edge:#724B39}
 #dump{margin-top:-32px;padding:0 var(--pad);position:relative;z-index:6}
-#dump form{display:flex;align-items:end;background:var(--raised);box-shadow:0 0 0 1px var(--hair);border-radius:18px;padding:7px 7px 7px 22px}
+#dump form{display:flex;align-items:end;background:var(--raised);box-shadow:0 0 0 1px var(--edge,var(--hair));border-radius:18px;padding:7px 7px 7px 22px}
 #dump form:focus-within{outline:3px solid var(--ink);outline-offset:0}
 #box{flex:1;background:none;border:0;outline:0;resize:none;font-size:20px;line-height:1.3;padding:11px 0;height:48px;max-height:38vh}
 #box::placeholder{color:var(--quiet);opacity:1}
@@ -56,7 +59,7 @@ main>div{display:grid;gap:36px}
 .nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-height:44px}.nav h2{margin-right:6px}.cals{margin-left:auto}
 .ar{width:44px;display:grid;place-items:center}.ar::before{content:"";width:9px;height:9px;border:solid;border-width:2px 0 0 2px;transform:rotate(-45deg)}.ar.n::before{transform:rotate(135deg)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
-.plus{width:44px;margin-right:-12px;display:grid;place-items:center}
+.plus{color:var(--main);width:44px;margin-right:-12px;display:grid;place-items:center}
 .plus::before,.gap button::before{content:"";flex:none;width:18px;height:18px;background:currentColor;clip-path:polygon(45% 0,55% 0,55% 45%,100% 45%,100% 55%,55% 55%,55% 100%,45% 100%,45% 55%,0 55%,0 45%,45% 45%)}
 
 /* Calendar. Its heading lines up with the one in the card beside it. */
@@ -66,10 +69,10 @@ main>div{display:grid;gap:36px}
 .d{position:relative;height:54px;display:grid;justify-items:center;align-content:start;padding-top:3px;text-align:center;font-size:17px;font-weight:520}
 .d span{width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
 .d:hover span{background:var(--raised)}
-.d.out{color:var(--quiet);font-weight:400}
-.d[aria-current] span{box-shadow:inset 0 0 0 2px var(--ink);font-weight:750}
-.d[aria-pressed=true] span{background:var(--ink);color:var(--ground);font-weight:700}
-.d i{display:flex;gap:3px;height:5px;margin-top:3px}.d u{width:5px;height:5px;border-radius:50%;background:var(--quiet)}
+.d.out{color:var(--faint);font-weight:400}
+.d[aria-current] span{box-shadow:inset 0 0 0 2px var(--main);font-weight:750}
+.d[aria-pressed=true] span{background:#CF9D7B;color:#0C1519;font-weight:700}
+.d i{display:flex;gap:3px;height:5px;margin-top:3px}.d u{width:5px;height:5px;border-radius:50%;background:var(--event)}.d .task{background:var(--task)}.d .bill{background:var(--bill)}
 
 /* The picked day */
 #day,#money{background:var(--raised);border-radius:24px;padding:18px 26px 22px}
@@ -78,14 +81,15 @@ main>div{display:grid;gap:36px}
 button.row{padding-right:34px}
 button.row::after{content:"";position:absolute;right:6px;top:50%;width:9px;height:9px;margin-top:-5px;border:solid var(--quiet);border-width:2px 2px 0 0;transform:rotate(45deg)}
 button.row:hover .n{text-decoration:underline;text-underline-offset:4px}
-.tile{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--tile)}
-.tile.task{background:none;box-shadow:inset 0 0 0 2px var(--hair)}.tile.bill{background:var(--ink);color:var(--ground)}
+.tile{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#CF9D7B;color:#0C1519}.tile.call{background:#724B39;color:#FBF4EE}
+.tile.task,.tile.market{background:#EFDFD3;color:#724B39}.tile.bill{background:#162127;color:#CF9D7B}
+[data-mode=dark] :is(.tile.task,.tile.market){background:#3A3534;color:#CF9D7B}[data-mode=dark] .tile.bill{background:#0C1519;box-shadow:inset 0 0 0 2px #724B39}
 .what{flex:1}.what .n{display:block;font-size:18px;font-weight:620;line-height:1.25;overflow-wrap:anywhere}.t{font-size:15px;color:var(--quiet)}
 .past .n{font-weight:450;color:var(--quiet)}.past .tile{opacity:.55}.dn .n{text-decoration:line-through}
 .gap button{display:flex;align-items:center;gap:16px;width:100%;color:var(--quiet);font-weight:500}
 .gap button::before{width:14px;height:14px;margin:0 16px}.gap button:hover{color:var(--ink)}
-.nw{display:flex;align-items:center;gap:12px;padding:6px 0}.nw::after{content:"";flex:1;height:2px;background:var(--ink)}
-.nw b{background:var(--ink);color:var(--ground);border-radius:8px;padding:2px 10px;font-weight:650}
+.nw{display:flex;align-items:center;gap:12px;padding:6px 0}.nw::after{content:"";flex:1;height:2px;background:#CF9D7B}
+.nw b{background:#CF9D7B;color:#0C1519;border-radius:8px;padding:2px 10px;font-weight:650}
 .was{color:var(--quiet);padding:4px 0 8px}
 .foot{display:flex;flex-wrap:wrap;gap:8px 22px}.foot:not(:empty){padding-top:10px}
 
@@ -96,7 +100,7 @@ button.row:hover .n{text-decoration:underline;text-underline-offset:4px}
 .li input::before{content:"";width:14px;height:14px}
 /* A 44 px tap area around the box. */
 .li input::after{content:"";position:absolute;inset:-11px}
-.li input:checked{background:var(--ink);border-color:var(--ink)}.li input:checked::before{background:var(--ground);clip-path:polygon(14% 44%,0 62%,42% 100%,100% 16%,82% 0,38% 66%)}
+.li input:checked{background:var(--main);border-color:var(--main)}.li input:checked::before{background:var(--onmain);clip-path:polygon(14% 44%,0 62%,42% 100%,100% 16%,82% 0,38% 66%)}
 .nm{flex:1;font-size:17px;font-weight:520;line-height:1.25;padding:7px 0;overflow-wrap:anywhere}
 .nm small{display:block;width:fit-content;font-size:15px;font-weight:400;color:var(--quiet)}
 .over small{margin-top:3px}
@@ -118,12 +122,12 @@ details{margin-top:6px}summary{cursor:pointer;font-weight:600;min-height:44px;di
 
 /* Dialogs and toast */
 dialog{border:0;border-radius:22px;padding:24px;width:min(460px,calc(100vw - 20px));max-height:90dvh;background:var(--raised);color:var(--ink)}
-dialog::backdrop{background:#172033B8}
+dialog::backdrop{background:#0C1519CC}
 dialog form{display:grid;grid-template-columns:1fr 1fr;gap:14px}dialog .w{grid-column:1/-1}
 dialog label{display:grid;gap:4px;font-weight:550}
 dialog label input:not([type=checkbox]),dialog select,dialog textarea{width:100%;min-height:48px;border:2px solid var(--quiet);border-radius:12px;padding:8px 12px;background:var(--raised);font-size:17px}
-dialog .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--ink)}
-.act a{color:inherit;font-weight:600;text-underline-offset:4px;padding:10px 0}.act{display:flex;flex-wrap:wrap;gap:20px;align-items:center}.act button{font-weight:600}.act .ok{background:var(--ink);color:var(--ground);border-radius:12px;padding:0 24px;margin-left:auto}
+dialog .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--main)}
+.act a{color:inherit;font-weight:600;text-underline-offset:4px;padding:10px 0}.act{display:flex;flex-wrap:wrap;gap:20px;align-items:center}.act button{font-weight:600}.act .ok{background:var(--main);color:var(--onmain);border-radius:12px;padding:0 24px;margin-left:auto}
 .pick{display:block;width:100%;min-height:50px;font-size:18px;font-weight:550;border-top:1px solid var(--hair)}.pick small{display:block;color:var(--quiet);font-size:15px;font-weight:400}
 #toast{position:fixed;z-index:15;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--ground);border-radius:14px;padding:3px 20px;display:flex;gap:18px;align-items:center;font-weight:550;max-width:calc(100vw - 20px);width:max-content}
 #toast button{font-weight:700;text-decoration:underline;text-underline-offset:4px}
@@ -137,4 +141,4 @@ dialog h3{font-size:18px;font-weight:650;margin:20px 0 6px}dialog .row{display:f
 dialog p a{color:inherit}
 #stat:empty{padding:0}
 /* Added: the days an event repeats on. */
-.days{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(7,1fr)}.days legend{font-weight:550;padding:0}.days label{justify-items:center;min-height:56px;padding-top:6px;font-size:15px;cursor:pointer}.days input{width:24px;height:24px;margin:0;accent-color:var(--ink)}.days p{grid-column:1/-1;margin:4px 0 0}
+.days{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(7,1fr)}.days legend{font-weight:550;padding:0}.days label{justify-items:center;min-height:56px;padding-top:6px;font-size:15px;cursor:pointer}.days input{width:24px;height:24px;margin:0;accent-color:var(--main)}.days p{grid-column:1/-1;margin:4px 0 0}

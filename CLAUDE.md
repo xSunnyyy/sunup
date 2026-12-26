@@ -24,7 +24,7 @@ Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a fe
 - `src/styles.css` minifying is off on purpose, see `vite.config.ts`.
 
 ## Hard rules
-- Storm Soft colors only: `#172033`, `#536174`, `#AAB2BD`, `#EAF2FF`, `#D8E1EA`. No accent color. A filled label means "now" or a problem, and says which in words.
+- Colors: `#0C1519`, `#162127`, `#3A3534`, `#724B39`, `#CF9D7B`, and creams mixed from the last. Do not add another hue. Brass marks "now" and the picked day; a coffee label is a problem, and says so in words.
 - Never use color as the only signal. Pair it with words or position.
 - Save typed text before anything else can fail. An unfinished draft survives a reload.
 - Stay on Firebase's free Spark plan. No Cloud Functions. Say so before anything needs billing.
