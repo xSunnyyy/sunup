@@ -11,9 +11,14 @@ const ICON = {
   task: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 12.3l2.8 2.7L16 9.5',
   bill: 'M12 3v18M16.5 7.5C15.8 6 14.200 5.500 12 5.500c-2.600 0-4.500 1.200-4.500 3.200 0 4.600 9.300 2 9.300 6.600 0 2-2 3.200-4.800 3.200-2.500 0-4.200-.8-5-2.500',
   market: 'M4 19.500h16M7 16v-5M12 16V5M17 16V9',
+  payday: 'M3 6h18v12H3zM12 11.9v.2',
+  weather: 'M7 14a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.3 1.6A3.3 3.3 0 0 1 17.5 14zM8 18v2.5M12.500 18v2.5M17 18v2.5',
 }
+export const Icon = ({ is, size = 22, bold = 1.8 }: { is: keyof typeof ICON; size?: number; bold?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={bold} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[is]} /></svg>
+)
 const Tile = ({ is }: { is: keyof typeof ICON }) => (
-  <span className={'tile ' + is} aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[is]} /></svg></span>
+  <span className={'tile ' + is} aria-hidden="true"><Icon is={is} /></span>
 )
 
 /** The day that is picked, in order: what lasts all day, then each thing at its time with the free time between. */
@@ -60,7 +65,7 @@ export function Day() {
       <ul id="also">
         {b.whole(sel).map((e) => <li key={e.id}><button className="row" data-ed={e.id} onClick={() => openId(e.id, e.on)}><Tile is="event" /><span className="what"><span className="n">{e.name}</span>{' '}<span className="t">All day</span></span></button></li>)}
         {b.billsOn(sel).map((x) => <li key={x.id}><button className="row" data-ed={x.id} onClick={() => openId(x.id, sel)}><Tile is="bill" /><span className="what"><span className="n">{x.name}</span>{' '}<span className="t">{x.auto ? 'On autopay' : 'Bill due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</span></span></button></li>)}
-        {b.isPayday(sel) && <li className="row"><Tile is="bill" /><span className="what"><span className="n">Payday</span></span></li>}
+        {b.isPayday(sel) && <li className="row"><Tile is="payday" /><span className="what"><span className="n">Payday</span></span></li>}
         {MKT[sel] && <li className="row"><Tile is="market" /><span className="what"><span className="n">{MKT[sel]}</span></span></li>}
       </ul>
       <ol id="line">{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>

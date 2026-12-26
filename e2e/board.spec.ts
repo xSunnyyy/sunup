@@ -466,6 +466,24 @@ test('the calendar marks busy days, picks one, and leafs through months', async 
   await expect(page.locator('#month h2')).toHaveText('December 2026')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
+test('the calendar marks paydays, market days and bad weather, and says what each mark is', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage['mb-feeds'] = JSON.stringify({ weather: { at: 1798212000000, zone: 'America/New_York', hours: {}, days: { '2026-12-26': { hi: 50, lo: 44, p: 10, gust: 5 }, '2026-12-28': { hi: 50, lo: 44, p: 90, gust: 5, type: 'rain' } } } })
+  })
+  await start(page, true)
+  await box(page).fill('payday $2400 dec 31 every 2 weeks')
+  await box(page).press('Enter')
+  const day = (name: RegExp) => page.locator('#month').getByRole('button', { name }), key = page.locator('#key')
+  await expect(day(/^Friday, December 25, today, US markets are closed$/).locator('svg')).toHaveCount(1)
+  await expect(day(/^Saturday, December 26$/).locator('svg')).toHaveCount(0)
+  await expect(day(/^Monday, December 28, rain likely$/).locator('svg')).toHaveCount(1)
+  await expect(day(/^Thursday, December 31, Payday$/).locator('svg')).toHaveCount(1)
+  await expect(key).toHaveText('PaydayMarket dayBad weather')
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await expect(key).not.toContainText('Bad weather')
+})
 test('shows a day’s weather under its date', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage['mb-items'] = '{}'
