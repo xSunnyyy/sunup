@@ -90,6 +90,10 @@ export function Day() {
         <h2>{isT ? 'Today' : fmt(sel, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
         <button className="ar" aria-label="Previous day" onClick={() => show(plus(sel, -1))} />
         <button className="ar n" aria-label="Next day" onClick={() => show(plus(sel, 1))} />
+        {((!isT && b.weather(sel)) || b.wet(sel)) && <p id="sky">
+          {!isT && b.weather(sel) && <span className="q">{b.weather(sel)}</span>}
+          {b.wet(sel) && <span>{b.wet(sel)}</span>}
+        </p>}
         {!isT && <button className="lk" onClick={() => show(T)}>Back to today</button>}
         {cal.cals.length > 0 && <button className="lk cals" onClick={() => open({ is: 'cals' })}>Calendars</button>}
       </div>
@@ -100,8 +104,6 @@ export function Day() {
         {b.isPayday(sel) && <span>Payday</span>}
         {MKT[sel] && <span className="q">{MKT[sel]}</span>}
         {isT && MKT[plus(T, 1)] && <span className="q">Tomorrow: {MKT[plus(T, 1)]}</span>}
-        {!isT && b.weather(sel) && <span className="q">{b.weather(sel)}</span>}
-        {b.wet(sel) && <span>{b.wet(sel)}</span>}
         {gcal.to && (sel > gcal.to || sel < gcal.from!) && <span className="q">Google Calendar isn’t loaded for this day</span>}
         {isT && b.homelab && <span className="beet">{b.homelab}</span>}
       </div>
