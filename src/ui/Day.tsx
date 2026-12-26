@@ -34,7 +34,7 @@ const wide = (s: string) => { pen.font = FONT + ', sans-serif'; return pen.measu
 export function Day() {
   const [, loaded] = useState(false)
   useEffect(() => { void document.fonts.load(FONT).then(() => loaded(true), () => {}) }, [])
-  const { b, small, sel, show, open, openId } = useApp(), { gcal } = useStore(), [line, W] = useWidth<HTMLOListElement>()
+  const { b, small, sel, show, open, openId } = useApp(), { gcal, cal } = useStore(), [line, W] = useWidth<HTMLOListElement>()
   const { T, N } = b, isT = sel === T, ev = b.timed(sel)
   const lo = Math.floor(Math.min(7, isT ? N : 7, ...ev.map((e) => e.time)))
   const hi = Math.min(24, Math.ceil(Math.max(21, isT ? N + 0.5 : 0, ...ev.map((e) => e.time + e.dur))))
@@ -105,7 +105,7 @@ export function Day() {
         <button className="ar" aria-label="Previous day" onClick={() => show(plus(sel, -1))} />
         <button className="ar n" aria-label="Next day" onClick={() => show(plus(sel, 1))} />
         {!isT && <button className="lk" onClick={() => show(T)}>Back to today</button>}
-        {gcal.cals.length > 0 && <button className="lk cals" onClick={() => open({ is: 'cals' })}>Calendars</button>}
+        {cal.cals.length > 0 && <button className="lk cals" onClick={() => open({ is: 'cals' })}>Calendars</button>}
       </div>
       <ol id="line" ref={line} style={extra ? { marginTop: extra } : undefined}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
       <div id="also">

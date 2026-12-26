@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useApp } from '../app'
 import { clock, deviceZone, fmt, nowIn } from '../logic/dates'
 import type { Place } from '../logic/types'
-import { backupText, disconnect, local, patch, restoreBackup, useStore } from '../store'
+import { addFile, backupText, disconnect, dropFile, local, patch, restoreBackup, useStore } from '../store'
 import { findPlace, syncGoogle, syncWeather } from '../sync'
 import { Close, Field } from './Dialogs'
 
@@ -13,7 +13,7 @@ const zones = (now?: string) => [...new Set([...(Intl.supportedValuesOf?.('timeZ
 
 export function Settings() {
   const { b, toast, open } = useApp(), file = useRef<HTMLInputElement>(null), [when, setWhen] = useState(() => local.get('backup', '')), [wrong, setWrong] = useState('')
-  const { prefs, conn, link, gcal } = useStore()
+  const { prefs, conn, link, gcal, files } = useStore(), ics = useRef<HTMLInputElement>(null), [no, setNo] = useState('')
   const [found, setFound] = useState<Place[] | 'none' | 'failed' | null>(null), [bad, setBad] = useState('')
 
   async function town(e: FormEvent<HTMLFormElement>) {
@@ -50,6 +50,16 @@ export function Settings() {
       open(null)
       toast(`Restored ${r.count} ${r.count === 1 ? 'thing' : 'things'}${r.skipped ? `, skipped ${r.skipped} that couldn’t be read` : ''}`, r.undo)
     } catch { setWrong('That file isn’t a backup of this board.') }
+  }
+  async function add(f?: File) {
+    if (!f) return
+    try {
+      const r = addFile(f.name, await f.text())
+      if (!r) return setNo('Not added. This browser’s storage is full or blocked.')
+      setNo(r.unsure ? `Some times in ${r.name} are in a time zone this board doesn’t know. They are shown as if they were yours, so check them.` : '')
+      if (!r.unsure) open(null) // The message with Undo is behind this window.
+      toast(`${r.again ? 'Updated' : 'Added'} ${r.name}, ${r.count} ${r.count === 1 ? 'event' : 'events'}`, r.undo)
+    } catch { setNo('That isn’t a calendar file. It should end in .ics.') }
   }
   function connect(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -100,6 +110,20 @@ export function Settings() {
         <div className="act"><button className="ok">Connect</button></div>
       </form>
     )}
+    <h3>Outlook or another calendar</h3>
+    <p>Add an .ics file. It is a copy, so add it again when your calendar changes. <a href="https://github.com/xSunnyyy/sunup#4-outlook-or-another-calendar" target="_blank" rel="noreferrer">How to get one</a>.</p>
+    {files.map((f) => (
+      <div key={f.id} className="row" style={{ alignItems: 'center', marginTop: 8 }}>
+        <p style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{f.name}<span className="q">, {f.ev.length} {f.ev.length === 1 ? 'event' : 'events'}, added {fmt(f.on, { month: 'short', day: 'numeric' })}</span></p>
+        <button aria-label={`Remove ${f.name}`} onClick={() => { open(null); toast(`Removed ${f.name}`, dropFile(f.id)) }}>Remove</button>
+      </div>
+    ))}
+    <div className="act">
+      <button onClick={() => ics.current!.click()}>Add a calendar file</button>
+      <input ref={ics} type="file" accept=".ics,text/calendar" aria-label="Calendar file" hidden onChange={(e) => { void add(e.target.files?.[0]); e.target.value = '' }} />
+    </div>
+    {no && <p role="alert">{no}</p>}
+
     <h3>Backup</h3>
     <p>Your to-dos, bills and notes are saved in this browser only. {when ? `Last backup ${fmt(when, { month: 'long', day: 'numeric' })}.` : 'There is no backup yet.'}</p>
     <div className="act">

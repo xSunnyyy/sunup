@@ -28,8 +28,8 @@ function useNow(zone?: string) {
 }
 
 export function App() {
-  const { items, gcal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)')
-  const b = useMemo(() => makeBoard({ items, G: gcal, feeds, hide, T, N, hush: prefs.hush }), [items, gcal, feeds, hide, T, N, prefs.hush])
+  const { items, cal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)')
+  const b = useMemo(() => makeBoard({ items, G: cal, feeds, hide, T, N, hush: prefs.hush }), [items, cal, feeds, hide, T, N, prefs.hush])
   // The clock ticks each minute; each of these decides for itself whether it is time.
   useEffect(() => { void syncWeather(); void syncGoogle(); void syncHomelab() }, [N, prefs.place, conn])
   // Null means "today", so an open page moves on by itself at midnight.

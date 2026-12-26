@@ -7,6 +7,7 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 - The repo stays public for now. Never commit real items, bills, calendar data or an export. That includes test data: make names up, never copy them from Sunny's messages or screenshots.
 - **No Firebase, no sign-in and no device sync**, by choice. Data lives in this browser's local storage, with a backup file saved and restored by hand in Settings.
 - Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only, by choice. Do not add calendar writing.
+- Outlook and other calendars come in as `.ics` files added by hand in Settings. `src/logic/ics.ts` reads them.
 - The time zone is a setting, and the device's own until one is picked. The spec's fixed New York zone is gone.
 - The homelab check is a Vercel function, `api/homelab.ts`, not Apps Script. The status page address is the `STATUS_PAGE` setting in Vercel and must not be committed.
 

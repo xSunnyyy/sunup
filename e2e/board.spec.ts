@@ -8,6 +8,8 @@ const start = async (page: Page, empty = false, at = '2026-12-25T15:20:00Z') => 
   await page.goto('/')
   await page.locator('#box').waitFor() // The page has loaded a moment before React draws the board.
 }
+// Node's, which has no types here.
+declare const Buffer: { from(s: string): never }
 const box = (p: Page) => p.getByRole('textbox', { name: 'Brain dump' })
 const errors: string[] = []
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (e) => errors.push(e.message)) })
@@ -446,4 +448,39 @@ test('follows the device’s time zone until another is picked', async ({ page }
   await expect(page.locator('#line').getByRole('button', { name: 'Dentist, 10 to 11 am' })).toBeVisible()
   await page.reload()
   await expect(page.locator('#date')).toHaveText(/^Fri(day)?, December 25$/)
+})
+test('adds an Outlook file, updates it, and takes it away', async ({ page }) => {
+  await start(page)
+  const meeting = (name: string, at: string) => `BEGIN:VEVENT\r\nUID:${name}\r\nSUMMARY:${name}\r\nDTSTART:20261225T${at}00Z\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\n`
+  const add = async (name: string, text: string) => {
+    if (!(await page.getByRole('dialog').isVisible())) await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByLabel('Calendar file').setInputFiles({ name, mimeType: 'text/calendar', buffer: Buffer.from(text) })
+  }
+  const ics = (...m: string[]) => `BEGIN:VCALENDAR\r\n${m.join('')}END:VCALENDAR\r\n`, line = page.locator('#line .ev')
+  await add('notes.txt', 'hello')
+  await expect(page.getByRole('alert')).toHaveText('That isn’t a calendar file. It should end in .ics.')
+  await add('Work.ics', ics(meeting('Budget <b>', '1900')))
+  await expect(page.locator('#toast')).toContainText('Added Work, 53 events')
+  await expect(line).toHaveCount(1) // The example events are gone.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(line).toHaveCount(2)
+  await add('Work.ics', ics(meeting('Budget <b>', '1900')))
+  await page.reload()
+  await page.locator('#line').getByRole('button', { name: 'Budget <b>, 2 to 3 pm' }).click()
+  await expect(page.getByRole('dialog')).toContainText('From Work')
+  await page.keyboard.press('Escape')
+  await add('Work (1).ics', ics(meeting('Review', '2100')))
+  await expect(page.locator('#toast')).toContainText('Updated Work')
+  await expect(line).toHaveCount(1)
+  await expect(line).toContainText('Review')
+  await page.getByRole('button', { name: 'Calendars', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Work' }).uncheck()
+  await expect(line).toHaveCount(0)
+  await page.getByRole('checkbox', { name: 'Work' }).check()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Remove Work' }).click()
+  await expect(line).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(line).toHaveCount(1)
 })

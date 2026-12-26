@@ -153,14 +153,14 @@ function Plan({ from, to }: { from: number; to: number }) {
 const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined)
 
 function Peek({ id }: { id: string }) {
-  const { gcal } = useStore(), e = gcal.ev.find((x) => x.id === id)
+  const { cal } = useStore(), e = cal.ev.find((x) => x.id === id)
   if (!e) return <><p>This event is no longer on the calendar.</p><div className="act"><Close /></div></>
   const join = https(e.join), link = https(e.link), day = (s: string) => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' })
   return <>
     <h2>{e.name}</h2>
     <p style={{ margin: '6px 0' }}>{day(e.date)}{e.time != null ? `, ${clock(e.time)} to ${clock(e.time + (e.dur ?? 1))}` : `${e.last ? ' to ' + day(e.last) : ''}, all day`}</p>
     {e.place && <p>{e.place}</p>}
-    <p className="q">From {gcal.cals.find((c) => c.id === e.cal)?.name ?? 'Google Calendar'}</p>
+    <p className="q">From {cal.cals.find((c) => c.id === e.cal)?.name ?? 'Google Calendar'}</p>
     <div className="act" style={{ marginTop: 14 }}>
       {join && <a href={join} target="_blank" rel="noreferrer">Join the call</a>}
       {link && <a href={link} target="_blank" rel="noreferrer">Open in Google</a>}
@@ -170,10 +170,10 @@ function Peek({ id }: { id: string }) {
 }
 
 function Cals() {
-  const { gcal, hide, conn, link } = useStore()
+  const { cal, hide, conn, link } = useStore()
   return <>
     <h2>Calendars to show</h2>
-    {gcal.cals.map((c) => <label key={c.id} className="ck"><input type="checkbox" checked={!hide[c.id]} onChange={(e) => setHide(c.id, !e.target.checked)} /><span>{c.name}</span></label>)}
+    {cal.cals.map((c) => <label key={c.id} className="ck"><input type="checkbox" checked={!hide[c.id]} onChange={(e) => setHide(c.id, !e.target.checked)} /><span>{c.name}</span></label>)}
     <div className="act" style={{ marginTop: 10 }}>{conn && <button className="lk" onClick={() => void syncGoogle(true)}>{link === 'busy' ? 'Refreshing' : 'Refresh now'}</button>}<Close /></div>
   </>
 }

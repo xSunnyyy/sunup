@@ -54,6 +54,9 @@ export interface GEvent {
 export interface Calendar { id: string; name: string }
 export interface GCal { at: number; cals: Calendar[]; ev: GEvent[]; bad?: number; from?: string; to?: string; zone?: string; sample?: boolean }
 
+/** A calendar file someone added. `id` and `name` are the file's name, so a newer copy takes its place. */
+export interface CalFile { id: string; name: string; on: string; zone: string; ev: GEvent[] }
+
 export interface WeatherDay { hi: number; lo: number; p: number; gust: number; type?: string; heavy?: boolean }
 export interface Place { name: string; lat: number; lon: number }
 /** `hush` hides amounts. No `zone` means the device's own. */

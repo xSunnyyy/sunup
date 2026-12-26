@@ -4,7 +4,7 @@ A private morning page. It shows today as one line, the week ahead, to-dos, note
 
 ![The board with example data](docs/board.png)
 
-There is no account and no database. What you type stays in your browser. Google Calendar, weather and a homelab check are optional, and each works without the others.
+There is no account and no database. What you type stays in your browser. Google Calendar, Outlook files, weather and a homelab check are optional, and each works without the others.
 
 ## What you need
 
@@ -96,7 +96,31 @@ Never put the address or the key in your fork. They belong only in the board's s
 
 **If you change the script,** use **Deploy**, **Manage deployments**, the pencil, **New version**, **Deploy**. The address stays the same.
 
-## 4. Homelab line (optional)
+## 4. Outlook or another calendar
+
+The board reads `.ics` files, which Outlook, Apple Calendar and most others can save. Repeating meetings, moved ones and time zones are kept.
+
+**Get the file from Outlook on the web or Outlook.com:**
+
+1. Open **Settings**, the gear, then **Calendar**, **Shared calendars**.
+2. Under **Publish a calendar**, choose your calendar, choose to show all details, and press **Publish**.
+3. Open the **ICS** link. Your browser downloads the file.
+4. Anyone who has that link can read the calendar. If you only wanted the file, press **Unpublish**.
+
+**Or from classic Outlook on Windows:**
+
+1. Open your calendar, then **File**, **Save Calendar**.
+2. Press **More Options**. Choose a date range that covers the days ahead, and **Full details**. Press **OK**, then **Save**.
+
+A work or school account may not allow either one. That is up to whoever runs it.
+
+**Add it to the board:** press the gear, find **Outlook or another calendar**, and press **Add a calendar file**.
+
+The file is a copy from that day. It shows one month back and one year ahead, and it does not update by itself. To update it, add a new file with the same name, and it takes the old one's place. Two calendars need two different names. The file is read in your browser and is not sent anywhere. Add it on each device.
+
+**To have it update by itself,** set up part 3 first. Then, in Google Calendar on a computer, press **+** next to **Other calendars**, choose **From URL**, and paste the ICS link. Leave the calendar published. The board shows it with your Google calendars. Google decides how often to fetch it, so changes can take many hours.
+
+## 5. Homelab line (optional)
 
 The board can say when something in [Uptime Kuma](https://github.com/louislam/uptime-kuma) is down. It says nothing when all is well.
 
@@ -113,14 +137,15 @@ The board can say when something in [Uptime Kuma](https://github.com/louislam/up
 
 Your to-dos, bills and notes are in one browser, and clearing its data deletes them. In Settings, press **Save a backup** now and then.
 
-**Restore from a file** adds the file to what is already there, so it also copies one device to another. Devices do not sync by themselves. The file leaves out the calendar key.
+**Restore from a file** adds the file to what is already there, so it also copies one device to another. Devices do not sync by themselves. The file leaves out the calendar key and any calendar files.
 
 ## Where your data goes
 
 | What | Where it is |
 |---|---|
 | To-dos, bills, notes, settings, the calendar key | Your browser |
-| Calendar events | From Google straight to your browser |
+| Google Calendar events | From Google straight to your browser |
+| Calendar files you add | Your browser |
 | Your town's position | Sent to [Open-Meteo](https://open-meteo.com/) to get the forecast |
 | The status page's address | Your Vercel settings |
 

@@ -16,7 +16,7 @@ export const daysIn = (y: number, month0: number) => new Date(Date.UTC(y, month0
 
 export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 export const isZone = (z: unknown): z is string => { try { return typeof z === 'string' && !!z && !!new Intl.DateTimeFormat('en-US', { timeZone: z }) } catch { return false } }
-const reader = (timeZone: string) => new Intl.DateTimeFormat('en-US', {
+export const reader = (timeZone: string) => new Intl.DateTimeFormat('en-US', {
   timeZone, hourCycle: 'h23',
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 })
