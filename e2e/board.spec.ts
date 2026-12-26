@@ -225,15 +225,13 @@ test('shows the name of every overlapping event', async ({ page }) => {
   await start(page, true)
   await box(page).fill('standup at 3:15pm for 15 min\nairport pickup 3-4pm\nschool run 3:30-4:30pm\none on one 3:30-4pm\nreview 3-3:30pm')
   await box(page).press('Enter')
-  const phone = page.viewportSize()!.width < 1100, names = page.locator(phone ? '#line .ev .n' : '#names .n')
+  const names = page.locator('#line .ev .n')
   await expect(names).toHaveCount(5)
-  expect(await names.evaluateAll((all) => all.filter((n) => !(n as HTMLElement).offsetHeight || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))).toEqual([])
-  if (phone) return
-  // In order, and each one is announced once.
-  await expect(names).toHaveText(['Airport pickup', 'Review', 'Standup', 'School run', 'One on one'])
-  await expect(page.getByRole('button', { name: /^Standup/ })).toHaveCount(1)
-  await page.getByRole('button', { name: 'Standup 3:15 to 3:30 pm' }).click()
-  await expect(page.getByRole('dialog').getByLabel('Date')).toHaveValue('2026-12-25')
+  // Whole names, inside their own shape.
+  expect(await names.evaluateAll((all) => all.filter((n) => {
+    const a = n.getBoundingClientRect(), b = n.closest('button')!.getBoundingClientRect()
+    return !a.height || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || a.left < b.left || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1
+  }).map((n) => n.textContent))).toEqual([])
 })
 
 test('saves a backup and restores it on another device', async ({ page, browser }) => {
@@ -305,7 +303,7 @@ test('a packed day stays readable', async ({ page }) => {
   const button = page.locator('#line .ev button').last()
   const said = (await button.getAttribute('aria-label'))!.replace(',', '')
   expect(said).toBe(`${await button.locator('.n').textContent()} ${await button.locator('.t').textContent()}`)
-  if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(800)
+  if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(400)
 })
 test('free time never runs under the next event', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -496,4 +494,14 @@ test('a busy day in the week says how many, and a quiet one says what', async ({
   await day.nth(1).click()
   await expect(page.locator('#day h2')).toHaveText('Saturday, December 26')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+test('the line says when each thing starts', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1100, 'The phone writes the times out.')
+  await start(page, true)
+  await box(page).fill('demo at 11:30am for 30 min\nlunch with the whole team 12-1pm\ndinner 6:45pm')
+  await box(page).press('Enter')
+  const edge = (l: import('@playwright/test').Locator) => l.evaluate((e) => Math.round(e.getBoundingClientRect().left))
+  for (const [i, t] of ['11:30', '12', '6:45'].entries()) expect(await edge(page.locator('#line .hr', { has: page.getByText(t, { exact: true }) }))).toBe(await edge(page.locator('#line .ev').nth(i)))
+  const marks = await page.locator('#line .hr span').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left).map((r) => [r.left, r.right]))
+  for (let i = 1; i < marks.length; i++) expect(marks[i]![0]).toBeGreaterThan(marks[i - 1]![1]!)
 })

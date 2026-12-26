@@ -3,6 +3,7 @@ import { useApp, useWidth, vars } from '../app'
 import { quarter, type Timed } from '../logic/board'
 import { clock, fmt, plus, short, span } from '../logic/dates'
 import { MKT } from '../logic/market'
+import { stretch } from '../logic/stretch'
 import { useStore } from '../store'
 
 /** Overlapping events share the height of the line: each gets a lane out of its group's total. */
@@ -38,48 +39,25 @@ export function Day() {
   const { T, N } = b, isT = sel === T, ev = b.timed(sel)
   const lo = Math.floor(Math.min(7, isT ? N : 7, ...ev.map((e) => e.time)))
   const hi = Math.min(24, Math.ceil(Math.max(21, isT ? N + 0.5 : 0, ...ev.map((e) => e.time + e.dur))))
-  const R = hi - lo, px = W / R
-  const at = (s: number, d: number, more = {}) => vars({ '--s': (s - lo) / R, '--d': d / R, ...more })
-
-  const lay = lanes(ev), up = new Map<Timed, { row: number; right: boolean; at: number }>()
-  const tall = (k: number) => (k > 1 ? Math.max(26, Math.floor((84 - 4 * (k - 1)) / k)) : 80)
-  // An event too narrow for its name carries the name above it, on the lowest free row.
-  const narrow = (e: Timed) => {
-    const k = lay.get(e)![1], lines = k === 1 ? 3 : Math.floor(tall(k) / 18)
-    return e.dur * px - (e.dur < 1.5 || k > 1 ? 21 : 27) < Math.max(...e.name.split(' ').map(wide), wide(e.name) / lines * (lines > 1 ? 1.25 : 1))
-  }
-  const taken: { a: number; z: number; x: number; row: number }[] = []
-  if (!small && W) for (const e of [...ev].reverse()) if (narrow(e)) {
-    const over = ev.filter((o) => lay.get(o)![0] < lay.get(e)![0] && o.time < e.time + e.dur && o.time + o.dur > e.time)
-    const w = wide(e.name) + 14, rows = Array.from({ length: taken.length + 1 }, (_, i) => i)
-    const spots = [0.5, 0.85, 0.15].map((at) => {
-      const x = (e.time - lo + e.dur * at) * px, right = x + w > W, a = right ? x - w : x - 6, z = right ? x + 6 : x + w
-      const clear = (row: number) => !taken.some((t) => t.row === row && a < t.z && z > t.a)
-      // A stem may not run through another name, nor another stem through this one.
-      const clean = (row: number) => clear(row) && !taken.some((t) => (t.row > row && t.x > a && t.x < z) || (t.row < row && x > t.a && x < t.z))
-      // Past six rows, a crossed stem is better than a taller page.
-      const row = rows.slice(0, 6).find(clean), hidden = over.some((o) => e.time + e.dur * at >= o.time && e.time + e.dur * at <= o.time + o.dur)
-      // Best: nothing crossed. Then: rising from a part of the event that nothing above it covers.
-      return { at, x, a, z, right, row: row ?? rows.find(clear)!, cost: (row == null ? 2 : 0) + (hidden ? 1 : 0) }
-    })
-    const best = spots.reduce((p, q) => (q.cost < p.cost ? q : p))
-    taken.push(best)
-    up.set(e, best)
-  }
-  // One row of names reads at a glance. Stacked ones do not, so then they go in a list under the line.
-  const list = taken.some((t) => t.row > 0)
-  const next = (x: number, y: number) => Math.abs(x - y) * px < 14
+  const lay = lanes(ev), tall = (k: number) => (k > 1 ? Math.max(26, Math.floor((84 - 4 * (k - 1)) / k)) : 80)
+  const { x, tight } = stretch(small ? [] : ev.map((e) => {
+    const k = lay.get(e)![1], lines = k === 1 ? 3 : Math.floor((tall(k) - 2) / 18), pad = e.dur < 1.5 || k > 1 ? 24 : 30
+    // Words rarely break evenly, so more than one line needs some slack. A word as long as an address may break.
+    return { ...e, need: pad + Math.max(Math.min(240, Math.max(...e.name.split(' ').map(wide))), Math.min(320, wide(e.name) / lines * (lines > 1 ? 1.25 : 1))) }
+  }), lo, hi, W || 1)
+  const at = (s: number, d: number, more = {}) => vars({ '--s': x(s) / (W || 1), '--d': (x(s + d) - x(s)) / (W || 1), ...more })
+  const next = (from: number, to: number) => Math.abs(x(from) - x(to)) < 14
 
   const out: [number, ReactNode][] = [], was: string[] = []
   for (const e of ev) {
-    const [l, k] = lay.get(e)!, end = e.time + e.dur, past = sel < T || (isT && end <= N), u = list ? undefined : up.get(e), bare = list && up.has(e)
+    const [l, k] = lay.get(e)!, end = e.time + e.dur, past = sel < T || (isT && end <= N)
     const before = ev.some((o) => o !== e && next(o.time + o.dur, e.time)), after = ev.some((o) => o !== e && next(e.time + e.dur, o.time))
     if (small && past && isT) { was.push(e.name); continue }
     const h = tall(k)
-    const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', bare && 'bare', after && 'by', u?.right && 'ra'].filter(Boolean).join(' ')
+    const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', after && 'by', tight && 'tight'].filter(Boolean).join(' ')
     out.push([e.time, (
-      <li key={e.id + e.time} className={cls} aria-hidden={list || undefined} style={at(e.time, e.dur, { '--b': h + 'px', '--z': k - l, '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
-        <button data-ed={e.id} tabIndex={list ? -1 : undefined} onClick={() => openId(e.id, e.on)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
+      <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--z': k - l, '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', '--n': k > 1 ? Math.max(1, Math.floor(h / 18)) : 4 })}>
+        <button data-ed={e.id} onClick={() => openId(e.id, e.on)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
           {k === 1 && e.kind !== 'task' && <>{!before && <span className="fl l" />}{!after && <span className="fl r" />}</>}
           <span className="n">{e.name}</span>{' '}
           <span className="t">{short(e.from)} to {clock(e.until)}</span>
@@ -91,14 +69,20 @@ export function Day() {
   if (sel >= T) for (const [from, to] of b.gaps(sel, isT ? quarter(N) : lo, hi)) {
     const t = !ev.length ? 'The day is open. Plan something' : isT && from - N < 0.3 && to < hi ? 'Free until ' + clock(to) : to >= hi ? 'Free after ' + clock(from) : span(to - from) + ' free'
     // The words need the room they take, plus the + before them and air before the next event.
-    const room = (to - from) * px, words = [t, 'Free', ''].find((x) => small || !x || room > x.length * 7.5 + 50)!
+    const room = x(to) - x(from), words = [t, 'Free', ''].find((x) => small || !x || room > x.length * 7.5 + 50)!
     if (!words && room <= 34) continue
     out.push([from + 0.001, <li key={'gap' + from} className="gap" style={at(from, to - from)}><button aria-label={t + ', plan something'} onClick={() => open({ is: 'plan', from, to })}>{words}</button></li>])
   }
-  if (isT) out.push([N, <li key="now" className="nw" style={at(N, 0)}><b className={(N - lo) * px < 34 ? 'e0' : ''}>{clock(N)}</b></li>])
+  if (isT) out.push([N, <li key="now" className="nw" style={at(N, 0)}><b className={x(N) < 34 ? 'e0' : ''}>{clock(N)}</b></li>])
   if (sel < T && !ev.length) out.push([lo, <li key="none" className="gap" style={at(lo, 1)}><button disabled>Nothing was planned</button></li>])
-  const step = px < 46 ? 2 : 1
-  for (let i = lo + step; i < hi; i += step) if (!(isT && Math.abs(i - N) * px < 46)) out.push([99, <li key={'h' + i} className="hr" aria-hidden="true" style={at(i, 0)}><span>{i % 12 || 12}</span></li>])
+  // Hours, and any start that is not on one. Where two would touch, a start goes before an hour, and the time now before both.
+  const half = (h: number) => (h % 1 ? 21 : 9), marks: number[] = []
+  const hours = Array.from({ length: hi - lo - 1 }, (_, i) => lo + 1 + i), starts = small ? [] : ev.map((e) => e.time).filter((h) => h % 1 && h > lo)
+  for (const h of [...starts, ...hours]) {
+    if (W - x(h) < half(h) || (isT && Math.abs(x(h) - x(N)) < 48 + half(h)) || marks.some((m) => Math.abs(x(m) - x(h)) < half(m) + half(h) + 8)) continue
+    marks.push(h)
+    out.push([99, <li key={'h' + h} className="hr" aria-hidden="true" style={at(h, 0)}><span>{short(h)}</span></li>])
+  }
 
   return (
     <section id="day" aria-label="Your day">
@@ -110,11 +94,6 @@ export function Day() {
         {cal.cals.length > 0 && <button className="lk cals" onClick={() => open({ is: 'cals' })}>Calendars</button>}
       </div>
       <ol id="line" ref={line}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
-      {list && <ul id="names">{ev.map((e) => (
-        <li key={e.id + e.time} className={[(sel < T || (isT && e.time + e.dur <= N)) && 'past', e.done && 'dn'].filter(Boolean).join(' ')}>
-          <button data-ed={e.id} onClick={() => openId(e.id, e.on)}><span className="n">{e.name}</span><span className="t">{short(e.from)} to {clock(e.until)}</span></button>
-        </li>
-      ))}</ul>}
       <div id="also">
         {b.whole(sel).map((e) => <button key={e.id} data-ed={e.id} onClick={() => openId(e.id, e.on)}>{e.name}</button>)}
         {b.billsOn(sel).map((x) => <button key={x.id} className="beet" data-ed={x.id} onClick={() => openId(x.id, sel)}>{x.name} {x.auto ? 'on autopay' : 'due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</button>)}
