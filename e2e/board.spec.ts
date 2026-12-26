@@ -83,7 +83,7 @@ test('plans a to-do into a free gap and by Find time', async ({ page }) => {
 test('edits, pays and deletes, each with undo', async ({ page }) => {
   await start(page)
   const money = page.locator('#money')
-  await money.getByRole('checkbox', { name: 'Water paid' }).check()
+  await money.getByRole('checkbox', { name: 'Water paid' }).click()
   await expect(page.locator('.parts')).toContainText('Still due $210')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('.parts')).toContainText('Still due $264.20')
@@ -383,9 +383,12 @@ test('the budget keeps what is due apart from what is not', async ({ page }) => 
   await later.locator('summary').click()
   await expect(later.locator('.li').first()).toContainText('Rent')
   await expect(page.locator('.tot').first()).toContainText('$20')
-  await due.getByRole('checkbox', { name: 'Card paid' }).check()
+  await due.getByRole('checkbox', { name: 'Card paid' }).click()
   await expect(page.locator('.tot').first()).toContainText('$10')
-  await expect(due.locator('.li')).toHaveText([/Phone/, /Card.*Paid/])
+  await expect(due.locator('.li')).toHaveText([/Phone/])
+  await expect(fold('Paid, 2').locator('.li')).toHaveText([/Card.*Paid/, /Water.*Paid/])
+  await due.getByRole('checkbox', { name: 'Phone paid' }).click()
+  await expect(due).toHaveText('Everything due before payday is paid.')
 })
 test('the budget shows what is left of the paycheck', async ({ page }) => {
   await page.addInitScript(() => {
