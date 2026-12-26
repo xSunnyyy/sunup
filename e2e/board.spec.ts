@@ -225,13 +225,15 @@ test('shows the name of every overlapping event', async ({ page }) => {
   await start(page, true)
   await box(page).fill('standup at 3:15pm for 15 min\nairport pickup 3-4pm\nschool run 3:30-4:30pm\none on one 3:30-4pm\nreview 3-3:30pm')
   await box(page).press('Enter')
-  const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#line .ev')].filter((e) => {
-    const n = e.querySelector<HTMLElement>('.n')!, b = e.querySelector('button')!
-    return !n.offsetHeight || n.scrollHeight > n.clientHeight + 1 || (!e.classList.contains('up') && n.offsetHeight > b.offsetHeight)
-  }).map((e) => e.textContent))
-  expect(cut).toEqual([])
-  const boxes = await page.evaluate(() => [...document.querySelectorAll('#line .ev.up .n')].map((e) => e.getBoundingClientRect().toJSON()))
-  for (const a of boxes) for (const b of boxes) if (a !== b) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false)
+  const phone = page.viewportSize()!.width < 1100, names = page.locator(phone ? '#line .ev .n' : '#names .n')
+  await expect(names).toHaveCount(5)
+  expect(await names.evaluateAll((all) => all.filter((n) => !(n as HTMLElement).offsetHeight || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))).toEqual([])
+  if (phone) return
+  // In order, and each one is announced once.
+  await expect(names).toHaveText(['Airport pickup', 'Review', 'Standup', 'School run', 'One on one'])
+  await expect(page.getByRole('button', { name: /^Standup/ })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Standup 3:15 to 3:30 pm' }).click()
+  await expect(page.getByRole('dialog').getByLabel('Date')).toHaveValue('2026-12-25')
 })
 
 test('saves a backup and restores it on another device', async ({ page, browser }) => {
@@ -303,7 +305,7 @@ test('a packed day stays readable', async ({ page }) => {
   const button = page.locator('#line .ev button').last()
   const said = (await button.getAttribute('aria-label'))!.replace(',', '')
   expect(said).toBe(`${await button.locator('.n').textContent()} ${await button.locator('.t').textContent()}`)
-  if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(600)
+  if (page.viewportSize()!.width > 800) expect((await page.locator('#day').boundingBox())!.height).toBeLessThan(800)
 })
 test('free time never runs under the next event', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -483,4 +485,15 @@ test('adds an Outlook file, updates it, and takes it away', async ({ page }) => 
   await expect(line).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(line).toHaveCount(1)
+})
+test('a busy day in the week says how many, and a quiet one says what', async ({ page }) => {
+  await start(page, true)
+  await box(page).fill('brunch tomorrow 9am\nplanning meeting tomorrow 10am\nlunch tomorrow 12pm\ndentist sunday 3pm')
+  await box(page).press('Enter')
+  const day = page.locator('#week .wk')
+  await expect(day.nth(1).locator('.x')).toHaveText(page.viewportSize()!.width < 1100 ? '3 events' : '3 events from 9 am')
+  await expect(day.nth(2).locator('.x')).toHaveText('Dentist')
+  await day.nth(1).click()
+  await expect(page.locator('#day h2')).toHaveText('Saturday, December 26')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })

@@ -66,19 +66,21 @@ export function Day() {
     taken.push(best)
     up.set(e, best)
   }
-  // The line has room for three rows of names. More push it down.
-  const extra = Math.max(0, ...taken.map((t) => t.row - 2)) * 23
+  // One row of names reads at a glance. Stacked ones do not, so then they go in a list under the line.
+  const list = taken.some((t) => t.row > 0)
+  const next = (x: number, y: number) => Math.abs(x - y) * px < 14
 
   const out: [number, ReactNode][] = [], was: string[] = []
   for (const e of ev) {
-    const [l, k] = lay.get(e)!, end = e.time + e.dur, past = sel < T || (isT && end <= N), u = up.get(e)
+    const [l, k] = lay.get(e)!, end = e.time + e.dur, past = sel < T || (isT && end <= N), u = list ? undefined : up.get(e), bare = list && up.has(e)
+    const before = ev.some((o) => o !== e && next(o.time + o.dur, e.time)), after = ev.some((o) => o !== e && next(e.time + e.dur, o.time))
     if (small && past && isT) { was.push(e.name); continue }
     const h = tall(k)
-    const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', u?.right && 'ra'].filter(Boolean).join(' ')
+    const cls = ['ev', e.kind === 'task' && 'plan', past && 'past', e.done && 'dn', (e.dur < 1.5 || k > 1) && 's', u && 'up', bare && 'bare', after && 'by', u?.right && 'ra'].filter(Boolean).join(' ')
     out.push([e.time, (
-      <li key={e.id + e.time} className={cls} style={at(e.time, e.dur, { '--b': h + 'px', '--z': k - l, '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
-        <button data-ed={e.id} onClick={() => openId(e.id, e.on)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
-          {k === 1 && e.kind !== 'task' && <><span className="fl l" /><span className="fl r" /></>}
+      <li key={e.id + e.time} className={cls} aria-hidden={list || undefined} style={at(e.time, e.dur, { '--b': h + 'px', '--z': k - l, '--y': (k > 1 ? 64 + l * (h + 4) : 66) + 'px', '--h': Math.min(96, 46 + e.dur * 12) + 'px', ...(u && { '--k': 9 + 23 * u.row + (k > 1 ? l * (h + 4) - 2 : 0) + 'px', '--c': u.at * 100 + '%' }) })}>
+        <button data-ed={e.id} tabIndex={list ? -1 : undefined} onClick={() => openId(e.id, e.on)} title={e.name} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
+          {k === 1 && e.kind !== 'task' && <>{!before && <span className="fl l" />}{!after && <span className="fl r" />}</>}
           <span className="n">{e.name}</span>{' '}
           <span className="t">{short(e.from)} to {clock(e.until)}</span>
         </button>
@@ -107,7 +109,12 @@ export function Day() {
         {!isT && <button className="lk" onClick={() => show(T)}>Back to today</button>}
         {cal.cals.length > 0 && <button className="lk cals" onClick={() => open({ is: 'cals' })}>Calendars</button>}
       </div>
-      <ol id="line" ref={line} style={extra ? { marginTop: extra } : undefined}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
+      <ol id="line" ref={line}>{out.sort((x, y) => x[0] - y[0]).map((x) => x[1])}</ol>
+      {list && <ul id="names">{ev.map((e) => (
+        <li key={e.id + e.time} className={[(sel < T || (isT && e.time + e.dur <= N)) && 'past', e.done && 'dn'].filter(Boolean).join(' ')}>
+          <button data-ed={e.id} onClick={() => openId(e.id, e.on)}><span className="n">{e.name}</span><span className="t">{short(e.from)} to {clock(e.until)}</span></button>
+        </li>
+      ))}</ul>}
       <div id="also">
         {b.whole(sel).map((e) => <button key={e.id} data-ed={e.id} onClick={() => openId(e.id, e.on)}>{e.name}</button>)}
         {b.billsOn(sel).map((x) => <button key={x.id} className="beet" data-ed={x.id} onClick={() => openId(x.id, sel)}>{x.name} {x.auto ? 'on autopay' : 'due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</button>)}

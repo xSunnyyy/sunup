@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { scrollToDay, useApp, vars } from '../app'
-import { D, fmt, plus } from '../logic/dates'
+import { clock, D, fmt, plus } from '../logic/dates'
 import { MKT } from '../logic/market'
 
 const md = (s: string) => fmt(s, { month: 'short', day: 'numeric' })
@@ -8,7 +8,7 @@ const market = (s: string) => s.replace(/, \d.*/, '').replace('US markets are cl
 const p = (h: number) => Math.max(0, Math.min(1, (h - 7) / 15))
 
 export function Week() {
-  const { b, sel, wk, setWk, show } = useApp(), { T, N } = b
+  const { b, small, sel, wk, setWk, show } = useApp(), { T, N } = b
   return (
     <section id="week" aria-label="The week">
       <div className="head">
@@ -19,14 +19,14 @@ export function Week() {
         </span>
       </div>
       {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-        const s = plus(wk, i), ev = b.timed(s), todo = b.loose(s), rough = b.rough(s)
+        const s = plus(wk, i), ev = b.timed(s), todo = b.loose(s), whole = b.whole(s), rough = b.rough(s)
         const text: ReactNode[] = [
-          ...b.whole(s).map((e) => e.name), ...ev.map((e) => e.name),
+          ...whole.map((e) => e.name), ...(ev.length > 2 ? [`${ev.length} ${ev.some((e) => e.kind === 'task') ? 'things' : 'events'}${small || whole.length ? '' : ` from ${clock(ev[0]!.time)}`}`] : ev.map((e) => e.name)),
           ...b.billsOn(s).map((x) => <span className="beet">{x.name} due</span>),
           b.isPayday(s) && 'Payday', todo > 0 && todo + ' to do', MKT[s] && market(MKT[s]), rough,
         ].filter(Boolean)
         return (
-          <button key={i} className="wk" aria-pressed={s === sel} onClick={() => { show(s); scrollToDay() }}>
+          <button key={i} className="wk" title={ev.length > 2 ? ev.map((e) => e.name).join(', ') : undefined} aria-pressed={s === sel} onClick={() => { show(s); scrollToDay() }}>
             <b>{s === T ? 'Today' : `${fmt(s, { weekday: 'short' })} ${D(s).getUTCDate()}`}</b>
             <span className="tk" aria-hidden="true">
               {ev.map((e) => <i key={e.id + e.time} className={e.kind === 'task' ? 'p' : ''} style={vars({ '--s': p(e.time), '--d': p(e.time + e.dur) - p(e.time) })} />)}
