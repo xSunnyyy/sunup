@@ -1,5 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useApp } from '../app'
+import { canSync, leave, signIn, waiting, wake } from '../cloud'
 import { clock, deviceZone, fmt, nowIn } from '../logic/dates'
 import type { Place } from '../logic/types'
 import { addFile, backupText, disconnect, dropFile, local, patch, restoreBackup, useStore } from '../store'
@@ -8,12 +9,35 @@ import { Close, Field } from './Dialogs'
 
 const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
 
+function Account() {
+  const { me, dirty } = useStore(), [bad, setBad] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false)
+  const w = waiting(dirty), changes = `${w.count} ${w.count === 1 ? 'change' : 'changes'}`
+  // Fetched now, because some browsers block a sign-in window that opens late.
+  useEffect(() => void wake().catch(() => {}), [])
+  const enter = async () => { setBusy(true); setBad(await signIn()); setBusy(false) }
+  return <>
+    <h3>Your account</h3>
+    {!me && <p>Sign in to save your board online and see it on your other devices. Only you can open it here, but whoever runs this site could look at it in the database.</p>}
+    {me?.out && <p>Sign in again as {me.email} to keep saving online.</p>}
+    {me && !me.out && <p role="status">Signed in as {me.email}. {w.count ? `${changes} waiting to be saved online.` : me.joined ? 'Everything is saved online.' : 'Getting your board.'}</p>}
+    {w.big.length > 0 && <p>{w.big.join(', ')} {w.big.length > 1 ? 'are' : 'is'} too big to save online, so add it on each device.</p>}
+    {sure ? <>
+      <p role="alert">{w.count ? `${changes} not saved online yet would be lost. ` : ''}Your board leaves this device and stays online.</p>
+      <div className="act" style={{ marginTop: 10 }}><button onClick={() => void leave()}>Sign out{w.count > 0 && ' anyway'}</button><button className="ok" onClick={() => setSure(false)}>Stay signed in</button></div>
+    </> : <div className="act" style={{ marginTop: 10 }}>
+      {(!me || me.out) && <button className="ok" style={{ marginLeft: 0 }} disabled={busy} onClick={() => void enter()}>Sign in with Google</button>}
+      {me && <button onClick={() => setSure(true)}>Sign out</button>}
+    </div>}
+    {bad && <p role="alert">{bad}</p>}
+  </>
+}
+
 const city = (z: string) => z.replace(/_/g, ' ')
 const zones = (now?: string) => [...new Set([...(Intl.supportedValuesOf?.('timeZone') ?? []), ...(now ? [now] : [])])].sort()
 
 export function Settings() {
   const { b, toast, open } = useApp(), file = useRef<HTMLInputElement>(null), [when, setWhen] = useState(() => local.get('backup', '')), [wrong, setWrong] = useState('')
-  const { prefs, conn, link, gcal, files } = useStore(), ics = useRef<HTMLInputElement>(null), [no, setNo] = useState('')
+  const { prefs, conn, link, gcal, files, me } = useStore(), ics = useRef<HTMLInputElement>(null), [no, setNo] = useState('')
   const [found, setFound] = useState<Place[] | 'none' | 'failed' | null>(null), [bad, setBad] = useState('')
 
   async function town(e: FormEvent<HTMLFormElement>) {
@@ -76,6 +100,7 @@ export function Settings() {
 
   return <>
     <h2>Settings</h2>
+    {canSync && <Account />}
     <h3>Weather</h3>
     {prefs.place && <p>{prefs.place.name}{!b.weather(b.T) && <span className="q">, no forecast yet</span>}</p>}
     <form onSubmit={(e) => void town(e)}>
@@ -125,7 +150,7 @@ export function Settings() {
     {no && <p role="alert">{no}</p>}
 
     <h3>Backup</h3>
-    <p>Your to-dos, bills and notes are saved in this browser only. {when ? `Last backup ${fmt(when, { month: 'long', day: 'numeric' })}.` : 'There is no backup yet.'}</p>
+    <p>{me ? 'Your board is saved in this browser and online. A backup file is a copy you keep yourself.' : 'Your to-dos, bills and notes are saved in this browser only.'} {when ? `Last backup ${fmt(when, { month: 'long', day: 'numeric' })}.` : 'There is no backup yet.'}</p>
     <div className="act">
       <button onClick={() => void save()}>Save a backup</button>
       <button onClick={() => file.current!.click()}>Restore from a file</button>

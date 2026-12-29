@@ -4,7 +4,7 @@ A private morning page. It shows a month calendar, the schedule for the day you 
 
 ![The board with example data](docs/board.png)
 
-There is no account and no database. What you type stays in your browser. Google Calendar, Outlook files, weather and a homelab check are optional, and each works without the others.
+What you type stays in your browser. Add a free Firebase project and you can sign in with Google, so the board saves online and shows on all your devices. Google Calendar, Outlook files, weather and a homelab check are optional too, and each works without the others.
 
 ## What you need
 
@@ -22,7 +22,7 @@ Setup takes three parts: put it online, choose your settings, then add the calen
 4. Change nothing on the next screen. The build settings come from `vercel.json`. Press **Deploy**.
 5. When it finishes, open the address Vercel gives you. The board shows made-up examples. Press **Clear them** to start your own.
 
-Anyone who opens your address sees an empty board with examples, never your data. Your data is only in your browser.
+Anyone who opens your address sees a board with examples, never your data.
 
 ### Use your own domain (optional)
 
@@ -133,19 +133,61 @@ The board can say when something in [Uptime Kuma](https://github.com/louislam/up
 
 `/api/homelab` is public, so anyone who knows your board's address can see the names of monitors that are down. Use names you do not mind showing.
 
+## 6. Save online and sync devices (optional)
+
+This adds **Sign in with Google** to Settings. It uses Firebase's free Spark plan, which asks for no card. Each person who signs in gets a board of their own.
+
+### Make the project
+
+1. Open [console.firebase.google.com](https://console.firebase.google.com), create a project, and give it any name. You can turn Google Analytics off.
+2. On the project's overview page, press the web icon, `</>`. Type a nickname and press **Register app**.
+3. Firebase shows some code. Copy the part from `const firebaseConfig = {` to `};`. Keep it for step 9. These values are not secret. The rules in step 7 are what protect the boards.
+
+### Turn on sign-in
+
+4. Open **Security**, **Authentication**, press **Get started** if you see it, then open **Sign-in method**. Choose **Google**, switch it on, pick your email as the support email, and press **Save**.
+5. Still in Authentication, open **Settings**, **Authorized domains**. Add the address of your board without `https://`, like `board.example.com`. Add the `vercel.app` one too if you use it.
+
+### Make the database
+
+6. Open **Databases & Storage**, **Firestore**, and press **Create database**. If it asks for an edition, choose **Standard**. Pick a location near you, choose **Production mode**, and press **Create**.
+7. Open the **Rules** tab. Replace everything there with all of [`firestore.rules`](firestore.rules), and press **Publish**. Do not skip this, or nothing can be saved.
+
+### Connect the board
+
+8. In Vercel, open the project, then **Settings**, **Environment Variables**.
+9. Add one with the key `VITE_FIREBASE` and the code from step 3 as the value. Paste it as it is, all lines.
+10. Open **Deployments**, press the menu next to the newest one, and choose **Redeploy**.
+11. Refresh the board twice. Open Settings, and under **Your account** press **Sign in with Google**. Do the same on each device.
+
+The first time a device signs in, its board and the one online are joined, and nothing is lost. After that a change shows on the others within seconds. Changes made offline are sent later. If two devices change the same thing, the newer change stays.
+
+The Google Calendar script's address and key do not sync, so enter them on each device.
+
+| What you see | What to do |
+|---|---|
+| No **Your account** in Settings | `VITE_FIREBASE` is missing or incomplete, or the board was not redeployed. Do steps 8 to 11 again. |
+| "This address isn't on the list of authorized domains" | Do step 5 for the exact address you opened. |
+| It stays on "Getting your board." | Do steps 6 and 7 again. |
+
+**If other people use your board,** each sees only their own. You can still read what they saved in the Firebase console, so tell them.
+
+**To delete someone's online board,** delete their document under `users` in Firestore, and their account under Authentication.
+
 ## Backup
 
-Your to-dos, bills and notes are in one browser, and clearing its data deletes them. In Settings, press **Save a backup** now and then.
+Without an account, your to-dos, bills and notes are in one browser, and clearing its data deletes them. In Settings, press **Save a backup** now and then. It is worth doing with an account too, because something you delete is deleted on every device.
 
-**Restore from a file** adds the file to what is already there, so it also copies one device to another. Devices do not sync by themselves. The file leaves out the calendar key and any calendar files.
+**Restore from a file** adds the file to what is already there, so it also copies one device to another. The file leaves out the calendar key and any calendar files.
 
 ## Where your data goes
 
 | What | Where it is |
 |---|---|
-| To-dos, bills, notes, settings, the calendar key | Your browser |
+| To-dos, bills, notes, settings | Your browser, and your Firebase project if you sign in |
+| The calendar key | Your browser |
 | Google Calendar events | From Google straight to your browser |
-| Calendar files you add | Your browser |
+| Calendar files you add | Your browser, and your Firebase project if you sign in |
 | Your town's position | Sent to [Open-Meteo](https://open-meteo.com/) to get the forecast |
 | The status page's address | Your Vercel settings |
 
@@ -166,6 +208,7 @@ npm install
 npm run dev      # run it on your computer
 npm test         # check the logic
 npm run e2e      # check it in a browser, after: npx playwright install chromium
+npm run e2e:sync # check sign-in and sync against a pretend Firebase. Needs Java 21
 ```
 
 Vercel deploys every push to `main`, and runs the logic tests first. `docs/SPEC.md` is the original plan, and `CLAUDE.md` lists what has changed since.

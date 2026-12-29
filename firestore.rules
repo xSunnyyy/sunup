@@ -1,0 +1,17 @@
+rules_version = '2';
+// Everyone who signs in has a board of their own, and nobody can open anyone else's.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/board/{key} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      // One thing on the board: its text (null once deleted), when it was changed, and when it arrived here.
+      // A change made before the one already here, such as on a phone that was offline, does not replace it.
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && (resource == null || request.resource.data.t >= resource.data.t)
+        && request.resource.data.keys().hasOnly(['v', 't', 's'])
+        && (request.resource.data.v == null || (request.resource.data.v is string && request.resource.data.v.size() < 1000000))
+        && request.resource.data.t is number
+        && request.resource.data.s == request.time;
+    }
+  }
+}

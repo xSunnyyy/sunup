@@ -5,7 +5,9 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 ## Changes to the spec, from Sunny
 - Hosted on **Vercel**, deployed from `main`. This replaces GitHub Pages, Firebase Hosting and the deploy Action.
 - The repo stays public for now. Never commit real items, bills, calendar data or an export. That includes test data: make names up, never copy them from Sunny's messages or screenshots.
-- **No Firebase, no sign-in and no device sync**, by choice. Data lives in this browser's local storage, with a backup file saved and restored by hand in Settings.
+- **Firebase is for sign-in and sync only**, and optional. Without the `VITE_FIREBASE` setting nothing about accounts is shown. Browser storage is still the board; the account is a copy of it. Backup files stay.
+- **Anyone may sign in**, and each gets a board only they can open. This replaces the spec's rule of locking it to Sunny's UID.
+- The Google Calendar address and key never go to the account.
 - Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only, by choice. Do not add calendar writing.
 - Outlook and other calendars come in as `.ics` files added by hand in Settings. `src/logic/ics.ts` reads them.
 - The look is Sunny's own redesign, not the prototype's: a month calendar with to-dos under it, and the picked day's schedule with the budget under that. The line across the top, the week list and the line to payday are gone.
@@ -20,6 +22,8 @@ Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a fe
 - `npm run e2e` builds, then runs the browser checks
 - `src/logic/` is pure and tested. `makeBoard` in `board.ts` works out everything the page says.
 - `src/store.ts` is the only place that writes storage. `src/sync.ts` fetches weather and the calendar.
+- `src/cloud.ts` keeps the board and the account in step, `src/logic/merge.ts` decides who wins, and only `src/firebase.ts` touches Firebase. `firestore.rules` is pasted into the console by hand: say so when it changes.
+- `npm run e2e:sync` checks rules and sync against the Firebase emulators. Run it after changing any of those.
 - `src/market/` has one file of market dates per year. The page warns in December when the next is missing.
 - `src/styles.css` minifying is off on purpose, see `vite.config.ts`.
 

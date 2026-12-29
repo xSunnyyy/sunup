@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ctx, useMedia, type App as AppCtx, type Dlg } from './app'
+import { attach } from './cloud'
 import { makeBoard } from './logic/board'
 import { clock, nowIn, rel } from './logic/dates'
 import { nextOf } from './logic/repeat'
@@ -28,10 +29,11 @@ function useNow(zone?: string) {
 }
 
 export function App() {
-  const { items, cal, feeds, hide, prefs, conn } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)'), phone = useMedia('(max-width:759px)')
+  const { items, cal, feeds, hide, prefs, conn, me } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)'), phone = useMedia('(max-width:759px)')
   const b = useMemo(() => makeBoard({ items, G: cal, feeds, hide, T, N, hush: prefs.hush }), [items, cal, feeds, hide, T, N, prefs.hush])
   // The clock ticks each minute; each of these decides for itself whether it is time.
   useEffect(() => { void syncWeather(); void syncGoogle(); void syncHomelab() }, [N, prefs.place, conn])
+  useEffect(() => void attach(), [N, me?.uid])
   // Null means "today", so an open page moves on by itself at midnight.
   const [day, setDay] = useState<string | null>(null)
   const [dlg, open] = useState<Dlg | null>(null)

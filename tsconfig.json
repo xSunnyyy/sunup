@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "api", "e2e", "*.config.ts"]
+  "include": ["src", "api", "e2e", "e2e-sync", "*.config.ts"]
 }

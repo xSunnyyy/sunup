@@ -1,0 +1,139 @@
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+declare const Buffer: { from(s: string): { toString(as: string): string } }
+const DOCS = 'http://127.0.0.1:8180/v1/projects/demo-board/databases/(default)/documents'
+const who = () => 'u' + Math.random().toString(36).slice(2)
+
+// ---- the rules, asked directly
+const b64 = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url')
+const token = (uid: string) => `${b64({ alg: 'none' })}.${b64({ sub: uid, user_id: uid, aud: 'demo-board', iss: 'https://securetoken.google.com/demo-board', iat: 1, exp: 4e9 })}.`
+const auth = (uid?: string): Record<string, string> => (uid ? { Authorization: 'Bearer ' + token(uid) } : {})
+const read = async (owner: string, as?: string) => (await fetch(`${DOCS}/users/${owner}/board`, { headers: auth(as) })).status
+const write = async (owner: string, as: string | undefined, t: number, more = {}, stamp = true, path = `users/${owner}/board/i_a`) => (await fetch(`${DOCS}:commit`, {
+  method: 'POST', headers: auth(as),
+  body: JSON.stringify({ writes: [{
+    update: { name: `projects/demo-board/databases/(default)/documents/${path}`, fields: { v: { stringValue: '{}' }, t: { integerValue: `${t}` }, ...more } },
+    ...(stamp && { updateTransforms: [{ fieldPath: 's', setToServerValue: 'REQUEST_TIME' }] }),
+  }] }),
+})).status
+
+test('only the person signed in can open or change their board', async () => {
+  const me = who(), other = who()
+  expect(await write(me, me, 5)).toBe(200)
+  expect(await read(me, me)).toBe(200)
+  for (const as of [undefined, other]) {
+    expect(await read(me, as)).toBe(403)
+    expect(await write(me, as, 9)).toBe(403)
+  }
+  expect(await write(me, me, 9, {}, true, `other/${me}`)).toBe(403)
+})
+test('an older change, another shape or a made-up arrival time is refused', async () => {
+  const me = who()
+  expect(await write(me, me, 5)).toBe(200)
+  expect(await write(me, me, 4)).toBe(403)
+  expect(await write(me, me, 6, { extra: { stringValue: 'x' } })).toBe(403)
+  expect(await write(me, me, 6, { v: { integerValue: '1' } })).toBe(403)
+  expect(await write(me, me, 6, {}, false)).toBe(403)
+  expect(await write(me, me, 6)).toBe(200)
+})
+
+// ---- the page, on two devices
+async function device(browser: Browser, items: object | null = {}) {
+  const c = await browser.newContext(), page = await c.newPage()
+  if (items) await page.addInitScript((i) => { localStorage['mb-items'] ??= i }, JSON.stringify(items))
+  await page.goto('/')
+  await page.locator('#box').waitFor()
+  return page
+}
+const settings = (p: Page) => p.getByRole('button', { name: 'Settings', exact: true }).first().click()
+async function signIn(p: Page, email: string) {
+  await p.evaluate((e) => { localStorage['test-user'] = e }, email)
+  await settings(p)
+  await p.getByRole('button', { name: 'Sign in with Google' }).click()
+}
+const saved = (p: Page) => expect(p.getByText('Everything is saved online.')).toBeVisible()
+const shut = (p: Page) => p.keyboard.press('Escape')
+async function type(p: Page, text: string) {
+  await p.getByRole('textbox', { name: 'Brain dump' }).fill(text)
+  await p.getByRole('textbox', { name: 'Brain dump' }).press('Enter')
+}
+const todo = (p: Page, text: string) => p.locator('#todo').getByText(text)
+
+test('two boards become one, and each change shows on the other device', async ({ browser }) => {
+  const email = who() + '@example.com', T = '2030-01-10'
+  const a = await device(browser, { w: { kind: 'bill', name: 'Water', date: T, amount: 30 }, n: { kind: 'note', name: 'Paint is eggshell' } })
+  await signIn(a, email); await saved(a); await shut(a)
+  const b = await device(browser, { x: { kind: 'bill', name: 'water', date: T, amount: 30 }, m: { kind: 'note', name: 'Wifi is upstairs' } })
+  await signIn(b, email); await saved(b); await shut(b)
+  for (const p of [a, b]) {
+    await expect(p.locator('#notes')).toContainText('Paint is eggshell')
+    await expect(p.locator('#notes')).toContainText('Wifi is upstairs')
+    expect(await p.evaluate(() => Object.values(JSON.parse(localStorage['mb-items']) as { kind: string }[]).filter((v) => v.kind === 'bill').length)).toBe(1)
+  }
+  await type(a, 'buy lamp')
+  await expect(todo(b, 'buy lamp')).toBeVisible({ timeout: 5000 })
+  await todo(b, 'buy lamp').click()
+  await b.getByRole('button', { name: 'Delete' }).click()
+  await expect(todo(a, 'buy lamp')).toBeHidden({ timeout: 5000 })
+  await b.getByRole('button', { name: 'Undo' }).click()
+  await expect(todo(a, 'buy lamp')).toBeVisible({ timeout: 5000 })
+})
+
+test('changes made offline arrive later, and never replace a newer one', async ({ browser }) => {
+  const email = who() + '@example.com', a = await device(browser, { k: { kind: 'note', name: 'First' } })
+  await signIn(a, email); await saved(a); await shut(a)
+  const b = await device(browser)
+  await signIn(b, email); await saved(b); await shut(b)
+  const rename = async (p: Page, from: string, to: string) => {
+    await p.locator('#notes').getByText(from).click()
+    await p.getByRole('dialog').getByRole('textbox').first().fill(to)
+    await p.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  }
+  await a.context().setOffline(true)
+  await type(a, 'buy rope')
+  await rename(a, 'First', 'Older')
+  await rename(b, 'First', 'Newer')
+  await b.waitForTimeout(1000)
+  await expect(todo(b, 'buy rope')).toBeHidden()
+  await a.context().setOffline(false)
+  await expect(todo(b, 'buy rope')).toBeVisible({ timeout: 20_000 })
+  for (const p of [a, b]) await expect(p.locator('#notes')).toContainText('Newer')
+})
+
+test('it stays signed in, and signing out leaves nothing behind', async ({ browser }) => {
+  const email = who() + '@example.com', a = await device(browser, null)
+  await expect(a.getByText('Showing examples.')).toBeVisible()
+  await signIn(a, email); await saved(a); await shut(a)
+  await type(a, 'buy nails')
+  await a.reload()
+  await settings(a); await saved(a)
+  await expect(a.getByText(`Signed in as ${email}`)).toBeVisible()
+  await a.getByRole('button', { name: 'Sign out' }).click()
+  await a.getByRole('button', { name: /^Sign out/ }).click()
+  await expect(todo(a, 'buy nails')).toBeHidden()
+  await expect(a.getByText('Showing examples.')).toBeVisible()
+  expect(await a.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/nails|"mb-cloud"/i)
+  await signIn(a, email); await saved(a); await shut(a)
+  await expect(todo(a, 'buy nails')).toBeVisible()
+  await expect(a.getByText('Showing examples.')).toBeHidden()
+})
+
+test('the sign-in window opens, and closing it is not an error', async ({ browser }) => {
+  const a = await device(browser)
+  await settings(a)
+  const button = a.getByRole('button', { name: 'Sign in with Google' })
+  const [shutIt] = await Promise.all([a.waitForEvent('popup'), button.click()])
+  await shutIt.close()
+  await expect(button).toBeEnabled({ timeout: 15_000 })
+  await expect(a.getByRole('alert')).toHaveCount(0)
+  const [pop] = await Promise.all([a.waitForEvent('popup'), button.click()])
+  const email = pop.locator('#email-input')
+  await pop.getByText('Add new account').waitFor()
+  // The emulator's window answers clicks a moment after it is drawn.
+  await expect(async () => {
+    if (!await email.isVisible()) await pop.getByText('Add new account').click({ timeout: 500 })
+    await email.fill(who() + '@example.com', { timeout: 2000 })
+  }).toPass()
+  await pop.locator('#sign-in').click()
+  await expect(a.getByText('Everything is saved online.')).toBeVisible({ timeout: 15_000 })
+})

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { readBackup, writeBackup } from './logic/backup'
+import { readBackup, readFile, readHide, readItem, readPrefs, writeBackup } from './logic/backup'
 import { deviceZone, isZone, nowIn, plus, setZone } from './logic/dates'
 import { rezone } from './logic/google'
 import { readIcs } from './logic/ics'
+import type { Dirty } from './logic/merge'
 import type { CalFile, Feeds, GCal, Item, Items, Prefs } from './logic/types'
 import { sample } from './sample'
 
@@ -28,6 +29,11 @@ export interface State { items: Items; gcal: GCal
   conn: { url: string; key: string } | null
   /** How the last calendar request went: fine, under way, key refused, or no answer. */
   link: '' | 'busy' | 'off' | 'slow'
+  /** Whose board this is, once someone has signed in. `seen` is how far this device has read, `top` the latest
+   * change it has seen, `out` that they must sign in again. */
+  me: { uid: string; email: string; seen: number; top?: number; joined?: boolean; out?: boolean } | null
+  /** What changed here and is not in the account yet. */
+  dirty: Dirty
 }
 export type Undo = { id: string; was: Item | null }[]
 
@@ -42,6 +48,8 @@ const load = (): State => withCal({
   prefs: local.get('prefs', {}),
   conn: local.get<State['conn']>('conn', null),
   link: '',
+  me: local.get<State['me']>('cloud', null),
+  dirty: local.get<Dirty>('dirty', {}),
   mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light',
 })
 function withCal(s: Omit<State, 'cal'>): State { return { ...s, cal: together(s.gcal, s.files) } }
@@ -65,6 +73,9 @@ addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== '
 export const get = () => state
 /** Changes settings or feeds, and saves everything but the passing state of the link. */
 export function patch(next: Partial<Pick<State, 'gcal' | 'files' | 'feeds' | 'prefs' | 'hide' | 'conn' | 'link'>>) {
+  if (next.prefs) mark('s_prefs')
+  if (next.hide) mark('s_hide')
+  if (next.files) mark(...[...new Set([...next.files, ...state.files])].filter((f) => next.files!.includes(f) !== state.files.includes(f)).map((f) => 'f_' + encodeURIComponent(f.id)))
   for (const [k, v] of Object.entries(next)) if (k !== 'link') local.set(k, v)
   emit(next)
   if (next.prefs) applyZone()
@@ -74,10 +85,57 @@ export function applyZone() {
   const zone = zoneOf(state.prefs), { gcal, files, feeds } = state, w = feeds.weather
   setZone(zone)
   if (gcal.at > 1 && gcal.zone !== zone) patch({ gcal: { ...gcal, zone, ev: gcal.ev.map(rezone) } })
-  if (files.some((f) => f.zone !== zone)) patch({ files: files.map((f) => ({ ...f, zone, ev: f.ev.map(rezone) })) })
+  if (files.some((f) => f.zone !== zone)) keep('files', files.map((f) => ({ ...f, zone, ev: f.ev.map(rezone) })))
   if (w?.at && w.zone !== zone && w.hours) patch({ feeds: { ...feeds, weather: { ...w, hours: undefined } } })
 }
 applyZone()
+
+// ---- the account. `cloud.ts` does the talking; what was changed is noted here, before it is saved.
+let tell = () => {}
+export const onChange = (f: () => void) => { tell = f }
+export const dirty = (): Dirty => ({ ...local.get<Dirty>('dirty', {}) })
+export function setDirty(d: Dirty) { local.set('dirty', d); emit({ dirty: d }) }
+export function setMe(me: State['me']) { local.set('cloud', me); emit({ me }) }
+export function mark(...keys: string[]) {
+  const me = local.get<State['me']>('cloud', null)
+  if (!keys.length || !me) return
+  const t = Math.max(Date.now(), (me.top ?? 0) + 1) // Another device's clock may be ahead of this one.
+  setDirty({ ...dirty(), ...Object.fromEntries(keys.map((k) => [k, t])) })
+  queueMicrotask(tell)
+}
+const fileOf = (key: string) => state.files.find((f) => 'f_' + encodeURIComponent(f.id) === key)
+/** One thing as text, for the account. Null when it is not here. */
+export function textOf(key: string): string | null {
+  const v = key === 's_prefs' ? state.prefs : key === 's_hide' ? state.hide : key.startsWith('f_') ? fileOf(key) : state.items[key.slice(2)]
+  return v ? JSON.stringify(v) : null
+}
+/** Saves part of the board without noting it as a change made here. */
+function keep<K extends 'items' | 'files' | 'prefs' | 'hide'>(k: K, v: State[K]) {
+  if (!local.set(k, v)) return false
+  emit({ [k]: v } as Partial<State>)
+  return true
+}
+/** Takes in what another device saved. What cannot be read is left as it is here. False when this browser refused to save. */
+export function absorb(things: { key: string; v: string | null }[]): boolean {
+  const items = { ...state.items }
+  let { files, prefs, hide } = state
+  for (const { key, v } of things) {
+    let x: unknown
+    try { x = v == null ? null : JSON.parse(v) } catch { continue }
+    const id = key.slice(2)
+    if (key.startsWith('i_') && id !== '__proto__') { const it = x ? readItem(x) : null; if (it) items[id] = it; else if (!x) delete items[id] }
+    else if (key.startsWith('f_')) { const f = x ? readFile(x) : null; if (f || !x) files = [...files.filter((o) => o.id !== decodeURIComponent(id)), ...(f ? [f] : [])] }
+    else if (key === 's_prefs' && x) prefs = readPrefs(x)
+    else if (key === 's_hide' && x) hide = readHide(x)
+  }
+  if (!things.length) return true
+  const ok = keep('items', items) && (files === state.files || keep('files', files)) && (prefs === state.prefs || keep('prefs', prefs)) && (hide === state.hide || keep('hide', hide))
+  applyZone()
+  return ok
+}
+/** Everything but day or night. */
+export const wipe = () => { for (const k of ['items', 'gcal', 'files', 'feeds', 'hide', 'prefs', 'conn', 'cloud', 'dirty', 'draft', 'backup', 'later', 'bills', 'paid', 'allnotes']) try { localStorage.removeItem('mb-' + k) } catch { /* It could not be saved either. */ } }
+
 export const disconnect = () => patch({ conn: null, link: '', gcal: noCal })
 
 /**
@@ -109,6 +167,7 @@ export function put(changes: [string, Item | null][]): Undo | null {
   for (const [id, v] of changes) if (v) items[id] = v; else delete items[id]
   if (!local.set('items', items)) return null
   emit({ items })
+  mark(...changes.filter(([id, v]) => !(v ?? back.find((b) => b.id === id)?.was)?.sample).map(([id]) => 'i_' + id))
   return back
 }
 export const restore = (u: Undo) => put(u.map(({ id, was }) => [id, was]))
@@ -117,8 +176,7 @@ export const item = (id: string) => state.items[id]
 export function setHide(cal: string, hidden: boolean) {
   const hide = { ...state.hide }
   if (hidden) hide[cal] = true; else delete hide[cal]
-  local.set('hide', hide)
-  emit({ hide })
+  patch({ hide })
 }
 export function setMode(mode: State['mode']) {
   document.documentElement.dataset.mode = mode

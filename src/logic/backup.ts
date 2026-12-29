@@ -1,5 +1,5 @@
 import { D, isZone, ymd } from './dates'
-import type { Item, Items, Kind, Prefs, Repeat } from './types'
+import type { CalFile, Item, Items, Kind, Prefs, Repeat } from './types'
 
 const KINDS: Kind[] = ['event', 'task', 'bill', 'payday', 'note']
 const REPEATS: Repeat[] = ['', 'daily', 'weekdays', 'days', 'weekly', 'biweekly', 'semimonthly', 'monthly', 'yearly']
@@ -17,7 +17,7 @@ const obj = (x: unknown): Loose => (x && typeof x === 'object' && !Array.isArray
 const day = (x: unknown) => (typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && ymd(D(x)) === x ? x : undefined)
 const num = (x: unknown, min: number, max: number) => (typeof x === 'number' && x >= min && x <= max ? x : undefined)
 
-function readItem(x: unknown): Item | null {
+export function readItem(x: unknown): Item | null {
   const v = obj(x), kind = v.kind as Kind, date = day(v.date)
   if (!KINDS.includes(kind) || typeof v.name !== 'string' || !v.name.trim() || (kind !== 'note' && !date)) return null
   const days = Array.isArray(v.days) ? [...new Set(v.days.filter((d) => Number.isInteger(num(d, 0, 6))))] : []
@@ -38,10 +38,15 @@ export function readBackup(text: string): Backup & { skipped: number } {
   const file = obj(JSON.parse(text)), all = Object.entries(obj(file.items ?? file)).filter(([id]) => id !== 'settings')
   const good = all.flatMap(([id, x]): [string, Item][] => { const v = /^[\w-]{1,80}$/.test(id) && id !== '__proto__' ? readItem(x) : null; return v ? [[id, v]] : [] })
   if (!good.length && (all.length || !file.items)) throw new Error('not a backup')
-  const p = obj(file.prefs), place = obj(p.place), lat = num(place.lat, -90, 90), lon = num(place.lon, -180, 180)
-  return {
-    items: Object.fromEntries(good), skipped: all.length - good.length,
-    prefs: { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }) },
-    hide: Object.fromEntries(Object.entries(obj(file.hide)).filter((e) => e[1] === true).map(([k]) => [k, true])),
-  }
+  return { items: Object.fromEntries(good), skipped: all.length - good.length, prefs: readPrefs(file.prefs), hide: readHide(file.hide) }
+}
+export function readPrefs(x: unknown): Prefs {
+  const p = obj(x), place = obj(p.place), lat = num(place.lat, -90, 90), lon = num(place.lon, -180, 180)
+  return { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }) }
+}
+export const readHide = (x: unknown): Record<string, true> => Object.fromEntries(Object.entries(obj(x)).filter((e) => e[1] === true).map(([k]) => [k, true]))
+/** A calendar file as another device saved it. */
+export function readFile(x: unknown): CalFile | null {
+  const f = obj(x), ok = (e: unknown) => { const v = obj(e); return typeof v.id === 'string' && typeof v.name === 'string' && !!day(v.date) }
+  return typeof f.id === 'string' && typeof f.name === 'string' && !!day(f.on) && isZone(f.zone) && Array.isArray(f.ev) ? { id: f.id, name: f.name, on: f.on as string, zone: f.zone as string, ev: (f.ev as CalFile['ev']).filter(ok) } : null
 }
