@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { brief, parts } from './links'
 import { parse, parseAll, split } from './parse'
 
 const T = '2026-12-25' // a Friday
@@ -33,4 +34,26 @@ describe('several things at once', () => {
     ['don’t forget the cake tomorrow', { kind: 'task', date: '2026-12-26' }], ['need to pay rent $1500 friday', { kind: 'bill', name: 'Rent', amount: 1500 }],
     ['may need a new router', { kind: 'note' }], ['have dinner at 8pm', { kind: 'event' }],
   ])('%s', (x, want) => expect(parse(x, T, 8)).toMatchObject(want))
+})
+
+describe('links', () => {
+  const URL = 'https://tracker.example.com/browse/SHOP-204', one = (x: string) => parseAll(x, T, 9)
+  it('files a line with a link as a to-do, unless it says otherwise', () => {
+    expect(one(`Front desk - ${URL} - Missing prices`)).toMatchObject([{ kind: 'task', name: `Front desk - ${URL} - Missing prices`, date: T }])
+    expect(one(URL)).toMatchObject([{ kind: 'task', name: URL }])
+    expect(one(`planning monday 3pm ${URL}`)).toMatchObject([{ kind: 'event', time: 15, date: '2026-12-28' }])
+    expect(parseAll(`good soup ${URL}`, T, 9, { 0: 'note' })).toMatchObject([{ kind: 'note', name: `Good soup ${URL}` }])
+  })
+  it('reads nothing inside an address as a date, a time, money or a bill', () => {
+    const u = 'https://example.com/2027/01/14/payment-9:30am?due=tomorrow&at=$40,rent'
+    expect(one(`look at ${u}`)).toEqual([{ kind: 'task', name: `Look at ${u}`, date: T }])
+  })
+  it('shows a ticket by its number and anything else by its site', () => {
+    expect(brief(`Front desk - ${URL} - Missing prices`)).toBe('Front desk - SHOP-204 - Missing prices')
+    expect(brief('Read Https://www.example.com/a/long/page?x=1.')).toBe('Read example.com.')
+    expect(parts(`(see ${URL})`)).toEqual([{ text: '(see ' }, { text: 'SHOP-204', href: URL }, { text: ')' }])
+  })
+  it('links to nothing but https', () => {
+    for (const x of ['http://example.com/a', 'javascript:alert(1)', 'https://', 'plain words']) expect(parts(x)).toEqual([{ text: x }])
+  })
 })

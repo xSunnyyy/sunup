@@ -2,7 +2,9 @@ import { useApp } from '../app'
 import { repeats } from '../logic/board'
 import { cap, clock, plus, short } from '../logic/dates'
 import type { Row } from '../logic/types'
+import { brief } from '../logic/links'
 import { Fold } from './Fold'
+import { Linked, Press } from './Named'
 
 export function Todo() {
   const { b, open, openId, toggle, findTime, commit } = useApp(), { T, N, tasks } = b
@@ -21,10 +23,10 @@ export function Todo() {
     const small = about(t)
     return (
       <li key={t.id} className={t.done ? 'li done' : 'li'}>
-        <input type="checkbox" checked={!!t.done} onChange={() => toggle(t.id)} aria-label={t.name} />
-        <button className="nm" data-ed={t.id} onClick={() => openId(t.id)}>{t.name}{small && <small>{small}</small>}</button>
+        <input type="checkbox" checked={!!t.done} onChange={() => toggle(t.id)} aria-label={brief(t.name)} />
+        <Press className="nm" id={t.id} name={t.name} onClick={() => openId(t.id)}><Linked name={t.name} />{small && <small>{small}</small>}</Press>
         {!t.done && t.time != null && t.date === T && <span className="at">{t.dur ? `${short(t.time)} to ${clock(t.time + t.dur)}` : clock(t.time)}</span>}
-        {!t.done && t.date <= T && (t.time == null || t.date < T) && <button className="fit lk" onClick={() => findTime(t.id)} aria-label={`Find time for ${t.name}`}>Find time</button>}
+        {!t.done && t.date <= T && (t.time == null || t.date < T) && <button className="fit lk" onClick={() => findTime(t.id)} aria-label={`Find time for ${brief(t.name)}`}>Find time</button>}
       </li>
     )
   }

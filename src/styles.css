@@ -16,6 +16,9 @@ h2{font-size:21px;font-weight:650;line-height:1.2}
 .q{color:var(--quiet)}
 /* A problem is a filled label, and says so in words. */
 .bad,.li.over .nm small{background:#724B39;color:#FBF4EE;border-radius:7px;padding:2px 9px;font-weight:650}
+/* A name with a link in it: the button lies behind, and only the link takes its own press. */
+.over-link{position:relative}.under{position:absolute;inset:0;width:100%}.over-link>:not(.under,a){pointer-events:none}.over-link a,#next a,h2 a{position:relative;pointer-events:auto;color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}.over-link a{padding:4px 0}
+.over-link a:hover,#next a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -80,9 +83,9 @@ main>div{display:grid;gap:36px}
 #day,#money{background:var(--raised);border-radius:24px;padding:18px 26px 22px}
 #sky{flex:0 0 100%;order:1;display:flex;flex-wrap:wrap;gap:2px 22px;margin-bottom:6px}
 .row{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:8px 0}
-button.row{padding-right:34px}
-button.row::after{content:"";position:absolute;right:6px;top:50%;width:9px;height:9px;margin-top:-5px;border:solid var(--quiet);border-width:2px 2px 0 0;transform:rotate(45deg)}
-button.row:hover .n{text-decoration:underline;text-underline-offset:4px}
+:is(button,.over-link).row{padding-right:34px}
+:is(button,.over-link).row::after{content:"";position:absolute;right:6px;top:50%;width:9px;height:9px;margin-top:-5px;border:solid var(--quiet);border-width:2px 2px 0 0;transform:rotate(45deg)}
+:is(button,.over-link).row:hover .n{text-decoration:underline;text-underline-offset:4px}
 .tile{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#CF9D7B;color:#0C1519}.tile.call{background:#724B39;color:#FBF4EE}
 .tile.task,.tile.market{background:#EFDFD3;color:#724B39}.tile.bill,.tile.payday{background:#162127;color:#CF9D7B}
 [data-mode=dark] :is(.tile.task,.tile.market){background:#3A3534;color:#CF9D7B}[data-mode=dark] :is(.tile.bill,.tile.payday){background:#0C1519;box-shadow:inset 0 0 0 2px #724B39}
@@ -111,7 +114,7 @@ button.row:hover .n{text-decoration:underline;text-underline-offset:4px}
 .none{color:var(--quiet);max-width:44ch;padding:10px 0}
 details{margin-top:6px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:10px}summary::before{content:"";width:8px;height:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}[open]>summary::before{transform:rotate(45deg)}
 #notes li+li{border-top:1px solid var(--hair)}
-#notes li button{width:100%;padding:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}
+#notes .nt{width:100%;min-height:44px;padding:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}
 
 /* Budget */
 .tot b{display:block;font-size:34px;line-height:1.2;font-weight:650;letter-spacing:-.02em}.tot{color:var(--quiet)}.tot b{color:var(--ink)}

@@ -4,6 +4,8 @@ import { quarter } from '../logic/board'
 import { clock, fmt, plus, short, span } from '../logic/dates'
 import { MKT } from '../logic/market'
 import { useStore } from '../store'
+import { brief } from '../logic/links'
+import { Linked, Press } from './Named'
 
 const ICON = {
   event: 'M4 9.5h16M8 3v4M16 3v4M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
@@ -32,13 +34,13 @@ export function Day() {
   const out: [number, ReactNode][] = [], was: string[] = []
   for (const e of ev) {
     const end = e.time + e.dur, past = sel < T || (isT && end <= N), on = isT && !past && e.time <= N
-    if (small && past && isT) { was.push(e.name); continue }
+    if (small && past && isT) { was.push(brief(e.name)); continue }
     out.push([e.time, (
       <li key={e.id + e.time} className={['ev', past && 'past', e.done && 'dn'].filter(Boolean).join(' ')}>
-        <button className="row" data-ed={e.id} onClick={() => openId(e.id, e.on)} aria-label={`${e.name}, ${short(e.from)} to ${clock(e.until)}`}>
+        <Press className="row" id={e.id} name={e.name} onClick={() => openId(e.id, e.on)} label={`${brief(e.name)}, ${short(e.from)} to ${clock(e.until)}`}>
           <Tile is={e.kind === 'task' ? 'task' : calls.has(e.id) ? 'call' : 'event'} />
-          <span className="what"><span className="n">{e.name}</span>{' '}<span className="t">{short(e.from)} to {clock(e.until)}</span>{on && <span className="t">, happening now</span>}</span>
-        </button>
+          <span className="what"><span className="n"><Linked name={e.name} /></span>{' '}<span className="t">{short(e.from)} to {clock(e.until)}</span>{on && <span className="t">, happening now</span>}</span>
+        </Press>
       </li>
     )])
   }
@@ -63,7 +65,7 @@ export function Day() {
         {!isT && <button className="lk" onClick={() => show(T)}>Back to today</button>}
       </div>
       <ul id="also">
-        {b.whole(sel).map((e) => <li key={e.id}><button className="row" data-ed={e.id} onClick={() => openId(e.id, e.on)}><Tile is="event" /><span className="what"><span className="n">{e.name}</span>{' '}<span className="t">All day</span></span></button></li>)}
+        {b.whole(sel).map((e) => <li key={e.id}><Press className="row" id={e.id} name={e.name} onClick={() => openId(e.id, e.on)}><Tile is="event" /><span className="what"><span className="n"><Linked name={e.name} /></span>{' '}<span className="t">All day</span></span></Press></li>)}
         {b.billsOn(sel).map((x) => <li key={x.id}><button className="row" data-ed={x.id} onClick={() => openId(x.id, sel)}><Tile is="bill" /><span className="what"><span className="n">{x.name}</span>{' '}<span className="t">{x.auto ? 'On autopay' : 'Bill due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</span></span></button></li>)}
         {b.isPayday(sel) && <li className="row"><Tile is="payday" /><span className="what"><span className="n">Payday</span></span></li>}
         {MKT[sel] && <li className="row"><Tile is="market" /><span className="what"><span className="n">{MKT[sel]}</span></span></li>}

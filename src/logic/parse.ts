@@ -1,4 +1,5 @@
 import { D, daysIn, diff, plus, ymd } from './dates'
+import { hidden, hide } from './links'
 import { fits, nextOf } from './repeat'
 import type { Item, Kind, Repeat } from './types'
 
@@ -65,7 +66,8 @@ export function split(line: string): string[] {
 export function parseAll(text: string, today: string, nowH: number, force: Record<number, Kind> = {}): Item[] {
   const out: Item[] = []
   let night: string | null = null
-  for (const line of text.split('\n')) {
+  for (const typed of text.split('\n')) {
+    const [line, back] = hide(typed)
     let day: string | null = null
     for (const part of split(line.replace(/^\s*(?:[-*•]|\[ ?\])\s+/, '').trim())) {
       const it = parse(part, today, nowH, force[out.length]), dated = new RegExp(WHEN.source.replace(CLOCK.source + '|', ''), 'i').test(part)
@@ -75,6 +77,7 @@ export function parseAll(text: string, today: string, nowH: number, force: Recor
       }
       if (dated && it.date && !it.repeat) day = it.date
       if (it.time != null) night = it.time >= 18 ? it.date! : it.time < 6 ? night : null
+      it.name = back(it.name)
       out.push(it)
     }
   }
@@ -175,7 +178,7 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
     (/^(payday|pay ?day|paycheck|i get paid|get paid)\b/i.test(line) && (date || repeat) ? 'payday'
       : (((BILL.test(line) && !verb) || pay) && (date || amount != null)) || (amount != null && (repeat || /\bdue\b/i.test(line)) && !verb) ? 'bill'
       : (time != null && !verb) || (date && (last || EVT.test(line)) && !verb) ? 'event'
-      : verb || pay || date || bang || repeat ? 'task' : 'note')
+      : verb || pay || date || bang || repeat || hidden(line) ? 'task' : 'note')
 
   if (kind === 'bill') s = s.replace(/\b(pay|due|bill|the)\b/gi, ' ').replace(/\bautopay\b/gi, ' ')
   let name = (kind === 'note' ? raw.trim() : s.replace(/^\s*!/, '').replace(/\s+/g, ' ').trim()

@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { calm, useApp } from '../app'
 import { LABEL } from '../logic/board'
 import { nowIn } from '../logic/dates'
+import { brief } from '../logic/links'
 import { parseAll } from '../logic/parse'
 import type { Item, Kind } from '../logic/types'
 import { local, newId } from '../store'
@@ -71,7 +72,7 @@ export function Dump() {
         {!one && found.map((p, i) => (
           <li key={i}>
             <button className="cyc" aria-label={`${LABEL[p.kind]}, tap to change`} onClick={() => setForce({ ...force, [i]: KINDS[(KINDS.indexOf(p.kind) + 1) % 4]! })}>{LABEL[p.kind]}</button>
-            <span>{p.name}{p.kind !== 'note' && <span className="q">, {b.where(p).replace(/^(Bill|To do) /, '').replace(/^T(oday|omorrow)/, 't$1')}</span>}</span>
+            <span>{brief(p.name)}{p.kind !== 'note' && <span className="q">, {b.where(p).replace(/^(Bill|To do) /, '').replace(/^T(oday|omorrow)/, 't$1')}</span>}</span>
           </li>
         ))}
       </ul>
@@ -89,7 +90,7 @@ function fly(ps: Item[], ids: string[], from: DOMRect, floor: number) {
     if (!el) return
     const r = el.getBoundingClientRect(), g = document.createElement('div')
     g.className = 'fly'
-    g.textContent = p.name
+    g.textContent = brief(p.name)
     document.body.append(g)
     el.style.opacity = '0'
     try {

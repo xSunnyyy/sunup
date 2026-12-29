@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useApp, type Dlg } from '../app'
 import { DAYS, LABEL } from '../logic/board'
 import { D, cap, clock, diff, fmt, pad, plus, span } from '../logic/dates'
+import { brief } from '../logic/links'
 import type { Item, Kind, Repeat } from '../logic/types'
 import { dropLater, dropOne, editLater, editOne } from '../logic/series'
 import { fits, nextOf } from '../logic/repeat'
 import { item, newId, setHide, useStore } from '../store'
 import { syncGoogle } from '../sync'
+import { Linked } from './Named'
 import { Settings } from './Settings'
 
 export function Dialogs({ dlg }: { dlg: Dlg | null }) {
@@ -98,7 +100,7 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
   }
   return <>
     {ask && <>
-      <h2>{ask === 'delete' ? 'Delete' : 'Change'} {v.name}</h2>
+      <h2>{ask === 'delete' ? 'Delete' : 'Change'} {brief(v.name)}</h2>
       <p className="q" style={{ margin: '4px 0 12px' }}>It repeats. How far should this go?</p>
       <button className="pick" autoFocus onClick={() => finish(ask, false)}>Just this one<small>{k === 'bill' ? 'Due ' + b.rel(due!) : cap(b.rel(due!))}</small></button>
       <button className="pick" onClick={() => finish(ask, true)}>This and later ones<small>Earlier ones stay as they are</small></button>
@@ -143,7 +145,7 @@ function Plan({ from, to }: { from: number; to: number }) {
       <select value={dur} onChange={(e) => setDur(+e.target.value)}>{[0.5, 1, 1.5, 2].filter((d) => d <= to - from).map((d) => <option key={d} value={d}>{span(d)}</option>)}</select>
     </label>
     {list.map((t) => (
-      <button key={t.id} className="pick" onClick={() => { open(null); place(t.id, sel, from, dur) }}>{t.name}{t.date !== b.T && <small>{t.date < b.T && 'Left over from '}{b.rel(t.date)}</small>}</button>
+      <button key={t.id} className="pick" onClick={() => { open(null); place(t.id, sel, from, dur) }}>{brief(t.name)}{t.date !== b.T && <small>{t.date < b.T && 'Left over from '}{b.rel(t.date)}</small>}</button>
     ))}
     <button className="pick" onClick={() => open({ is: 'edit', id: null, kind: 'event', at: from })}>Add a new event</button>
     <div className="act" style={{ marginTop: 12 }}><Close>Cancel</Close></div>
@@ -157,7 +159,7 @@ function Peek({ id }: { id: string }) {
   if (!e) return <><p>This event is no longer on the calendar.</p><div className="act"><Close /></div></>
   const join = https(e.join), link = https(e.link), day = (s: string) => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' })
   return <>
-    <h2>{e.name}</h2>
+    <h2><Linked name={e.name} /></h2>
     <p style={{ margin: '6px 0' }}>{day(e.date)}{e.time != null ? `, ${clock(e.time)} to ${clock(e.time + (e.dur ?? 1))}` : `${e.last ? ' to ' + day(e.last) : ''}, all day`}</p>
     {e.place && <p>{e.place}</p>}
     <p className="q">From {cal.cals.find((c) => c.id === e.cal)?.name ?? 'Google Calendar'}</p>
@@ -184,7 +186,7 @@ function Search() {
     <h2 style={{ marginBottom: 12 }}>Search everything</h2>
     <input type="search" autoComplete="off" aria-label="Search notes, to-dos, bills and events" value={q} onChange={(e) => setQ(e.target.value)} />
     <div aria-live="polite">
-      {hits?.map((x) => <button key={x.id} className="pick" onClick={() => openId(x.id)}>{x.name}<small>{LABEL[x.kind]}{x.done && ', done'}{x.date && ', ' + b.rel(x.date)}{x.time != null && ' at ' + clock(x.time)}</small></button>)}
+      {hits?.map((x) => <button key={x.id} className="pick" onClick={() => openId(x.id)}>{brief(x.name)}<small>{LABEL[x.kind]}{x.done && ', done'}{x.date && ', ' + b.rel(x.date)}{x.time != null && ' at ' + clock(x.time)}</small></button>)}
       {hits?.length === 0 && <p className="q" style={{ padding: '14px 0' }}>Nothing matches.</p>}
     </div>
     <div className="act" style={{ marginTop: 12 }}><Close /></div>

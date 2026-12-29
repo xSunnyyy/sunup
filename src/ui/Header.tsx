@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../app'
 import { fmt } from '../logic/dates'
 import { setMode, useStore } from '../store'
+import { Linked } from './Named'
 
 export function Header() {
   const { b, small, open, toggle, findTime } = useApp(), { mode } = useStore()
@@ -29,7 +30,7 @@ export function Header() {
       <h1 id="say">{b.say()}</h1>
       {x && (
         <div id="next">
-          <p><span>Do next:</span> <b>{x.name}</b><span>, {x.why}</span></p>
+          <p><span>Do next:</span> <b><Linked name={x.name} /></b><span>, {x.why}</span></p>
           <button className="fill" onClick={() => toggle(x.id, x.on)}>{x.ok}</button>
           {!x.on && !x.set && <button className="lk" onClick={() => findTime(x.id)}>Find time</button>}
           {all.length > 1 && <button className="lk" onClick={other}>Something else</button>}

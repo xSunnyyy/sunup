@@ -1,6 +1,7 @@
 import { cap, clock, diff, nowIn, plus, rel as relTo, span, usd as dollars } from './dates'
 import { paidOn, paidPattern } from './payday'
 import { hits, occ } from './repeat'
+import { brief } from './links'
 import { falling } from './weather'
 import type { Feeds, GCal, Item, Items, Kind, Row, WeatherDay } from './types'
 
@@ -255,7 +256,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   }
 
   return {
-    T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, wet, say, usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
+    T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, wet, say: () => brief(say()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
     rough: (s: string) => rough(W(s)),
     billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
     /** The occurrence of a repeating bill or event that an edit is about when none was picked: the next, or else the last. */
