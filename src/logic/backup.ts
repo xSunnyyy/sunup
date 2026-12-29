@@ -45,6 +45,12 @@ export function readPrefs(x: unknown): Prefs {
   return { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }) }
 }
 export const readHide = (x: unknown): Record<string, true> => Object.fromEntries(Object.entries(obj(x)).filter((e) => e[1] === true).map(([k]) => [k, true]))
+export const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
+/** The calendar script as another device shared it. */
+export function readConn(x: unknown): { url: string; key: string } | null {
+  const { url, key } = obj(x)
+  return typeof url === 'string' && SCRIPT.test(url) && typeof key === 'string' && key ? { url, key } : null
+}
 /** A calendar file as another device saved it. */
 export function readFile(x: unknown): CalFile | null {
   const f = obj(x), ok = (e: unknown) => { const v = obj(e); return typeof v.id === 'string' && typeof v.name === 'string' && !!day(v.date) }

@@ -162,7 +162,7 @@ This adds **Sign in with Google** to Settings. It uses Firebase's free Spark pla
 
 The first time a device signs in, its board and the one online are joined, and nothing is lost. After that a change shows on the others within seconds. Changes made offline are sent later. If two devices change the same thing, the newer change stays.
 
-The Google Calendar script's address and key do not sync, so enter them on each device.
+The Google Calendar script's address and key stay on the device where you typed them. To send them to your other devices, open Settings there, and under **Google Calendar** tick **Use this calendar on all my devices**. This saves the key in the database, where whoever runs the Firebase project could use it to read that calendar.
 
 | What you see | What to do |
 |---|---|
@@ -185,7 +185,7 @@ Without an account, your to-dos, bills and notes are in one browser, and clearin
 | What | Where it is |
 |---|---|
 | To-dos, bills, notes, settings | Your browser, and your Firebase project if you sign in |
-| The calendar key | Your browser |
+| The calendar key | Your browser, and your Firebase project if you tick **Use this calendar on all my devices** |
 | Google Calendar events | From Google straight to your browser |
 | Calendar files you add | Your browser, and your Firebase project if you sign in |
 | Your town's position | Sent to [Open-Meteo](https://open-meteo.com/) to get the forecast |

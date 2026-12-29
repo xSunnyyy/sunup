@@ -2,12 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useApp } from '../app'
 import { canSync, leave, signIn, waiting, wake } from '../cloud'
 import { clock, deviceZone, fmt, nowIn } from '../logic/dates'
+import { SCRIPT } from '../logic/backup'
 import type { Place } from '../logic/types'
 import { addFile, backupText, disconnect, dropFile, local, patch, restoreBackup, useStore } from '../store'
 import { findPlace, syncGoogle, syncWeather } from '../sync'
 import { Close, Field } from './Dialogs'
-
-const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
 
 function Account() {
   const { me, dirty } = useStore(), [bad, setBad] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false)
@@ -91,7 +90,7 @@ export function Settings() {
     if (!SCRIPT.test(url)) return setBad('The address should start with https://script.google.com/macros/s/ and end with /exec.')
     if (!key) return setBad('Paste the key from the script’s log.')
     setBad('')
-    patch({ conn: { url, key }, link: '' })
+    patch({ conn: { url, key, ...(conn?.shared && { shared: true }) }, link: '' })
     void syncGoogle(true)
   }
   const said = link === 'busy' ? 'Asking Google Calendar.' : link === 'off' ? 'The script refused that key.'
@@ -124,14 +123,18 @@ export function Settings() {
 
     <h3>Google Calendar</h3>
     {conn && <p role="status">{said}</p>}
+    {conn && me && <>
+      <label className="ck"><input type="checkbox" checked={!!conn.shared} onChange={(e) => patch({ conn: { url: conn.url, key: conn.key, ...(e.target.checked && { shared: true }) }, link: '' })} /> Use this calendar on all my devices</label>
+      <p className="q" style={{ fontSize: 15 }}>{conn.shared ? 'The key is saved online. Turning this off takes the calendar away from your other devices.' : 'This saves the key online. Whoever runs this site could use it to read your calendar.'}</p>
+    </>}
     {conn && link !== 'off' ? (
-      <div className="act"><button onClick={() => void syncGoogle(true)}>Refresh now</button><button onClick={disconnect}>Disconnect</button></div>
+      <div className="act"><button onClick={() => void syncGoogle(true)}>Refresh now</button><button onClick={disconnect}>Disconnect{conn.shared && ' on all devices'}</button></div>
     ) : (
       <form onSubmit={connect}>
         <Field label="Script address"><input name="url" type="url" autoComplete="off" defaultValue={conn?.url} required /></Field>
         <Field label="Key"><input name="key" type="password" autoComplete="off" required /></Field>
         {bad && <p role="alert">{bad}</p>}
-        <p className="q" style={{ fontSize: 15 }}>Both stay on this device. <a href="https://github.com/xSunnyyy/sunup#3-google-calendar" target="_blank" rel="noreferrer">How to set it up</a>.</p>
+        <p className="q" style={{ fontSize: 15 }}>{conn?.shared ? 'A new key goes to all your devices.' : 'Both stay on this device.'} <a href="https://github.com/xSunnyyy/sunup#3-google-calendar" target="_blank" rel="noreferrer">How to set it up</a>.</p>
         <div className="act"><button className="ok">Connect</button></div>
       </form>
     )}

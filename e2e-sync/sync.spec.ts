@@ -137,3 +137,35 @@ test('the sign-in window opens, and closing it is not an error', async ({ browse
   await pop.locator('#sign-in').click()
   await expect(a.getByText('Everything is saved online.')).toBeVisible({ timeout: 15_000 })
 })
+
+test('the calendar key goes to other devices only when asked, and can be taken back', async ({ browser }) => {
+  const email = who() + '@example.com', url = 'https://script.google.com/macros/s/made-up/exec', keys: string[] = []
+  const a = await device(browser), b = await device(browser)
+  for (const p of [a, b]) {
+    await p.route('https://script.google.com/**', (r) => {
+      keys.push((JSON.parse(r.request().postData()!) as { key: string }).key)
+      return r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { cals: [{ id: 'c', name: 'Home', events: [] }] } })
+    })
+    await signIn(p, email); await saved(p)
+  }
+  const on = (p: Page) => p.getByText('Connected, 1 calendars.'), tick = a.getByLabel('Use this calendar on all my devices')
+  await a.getByLabel('Script address').fill(url)
+  await a.getByLabel('Key').fill('first')
+  await a.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(on(a)).toBeVisible()
+  await expect(tick).not.toBeChecked()
+  await b.waitForTimeout(1500)
+  expect(await b.evaluate(() => localStorage['mb-conn'] as string | undefined)).toBeUndefined()
+  await tick.check()
+  await expect(on(b)).toBeVisible()
+  await expect(on(a)).toBeVisible()
+  expect(new Set(keys)).toEqual(new Set(['first']))
+  await tick.uncheck()
+  await expect(on(b)).toBeHidden()
+  await expect(b.getByLabel('Script address')).toBeVisible()
+  await expect(on(a)).toBeVisible()
+  await tick.check()
+  await expect(on(b)).toBeVisible()
+  await b.getByRole('button', { name: 'Disconnect on all devices' }).click()
+  await expect(a.getByLabel('Script address')).toBeVisible()
+})

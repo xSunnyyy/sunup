@@ -8,6 +8,7 @@ import { get, patch } from './store'
 const HOUR = 36e5
 // By value: another tab saving makes these new objects.
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+let askedOf: unknown = null
 const asked = { weather: 0, google: 0, homelab: 0 }
 
 async function json(url: string, init?: RequestInit): Promise<unknown> {
@@ -59,8 +60,12 @@ export async function syncHomelab() {
 /** Every five minutes while the page is open. */
 export async function syncGoogle(force = false) {
   const { conn, link } = get(), now = Date.now()
+  // A new address or key, typed here or come from another device, is tried at once.
+  if (!conn) askedOf = null
+  else if (!same(conn, askedOf)) force = true
   if (!conn || link === 'busy' || (!force && (link === 'off' || now - asked.google < HOUR / 12))) return
   asked.google = now
+  askedOf = conn
   patch({ link: 'busy' })
   try {
     // text/plain, because Apps Script cannot answer the check a browser sends before a JSON request.

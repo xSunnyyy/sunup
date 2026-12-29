@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { readBackup, readFile, readHide, readItem, readPrefs, writeBackup } from './logic/backup'
+import { readBackup, readConn, readFile, readHide, readItem, readPrefs, writeBackup } from './logic/backup'
 import { deviceZone, isZone, nowIn, plus, setZone } from './logic/dates'
 import { rezone } from './logic/google'
 import { readIcs } from './logic/ics'
@@ -25,8 +25,8 @@ export interface State { items: Items; gcal: GCal
   cal: GCal
   feeds: Feeds; hide: Record<string, true>; mode: 'light' | 'dark'
   prefs: Prefs
-  /** Where the Apps Script is, and the key it asks for. Kept on this device only. */
-  conn: { url: string; key: string } | null
+  /** Where the Apps Script is, and the key it asks for. Kept on this device, unless `shared` puts it in the account too. */
+  conn: { url: string; key: string; shared?: boolean } | null
   /** How the last calendar request went: fine, under way, key refused, or no answer. */
   link: '' | 'busy' | 'off' | 'slow'
   /** Whose board this is, once someone has signed in. `seen` is how far this device has read, `top` the latest
@@ -75,6 +75,7 @@ export const get = () => state
 export function patch(next: Partial<Pick<State, 'gcal' | 'files' | 'feeds' | 'prefs' | 'hide' | 'conn' | 'link'>>) {
   if (next.prefs) mark('s_prefs')
   if (next.hide) mark('s_hide')
+  if (next.conn !== undefined && (next.conn?.shared || state.conn?.shared)) mark('s_conn')
   if (next.files) mark(...[...new Set([...next.files, ...state.files])].filter((f) => next.files!.includes(f) !== state.files.includes(f)).map((f) => 'f_' + encodeURIComponent(f.id)))
   for (const [k, v] of Object.entries(next)) if (k !== 'link') local.set(k, v)
   emit(next)
@@ -106,19 +107,20 @@ export function mark(...keys: string[]) {
 const fileOf = (key: string) => state.files.find((f) => 'f_' + encodeURIComponent(f.id) === key)
 /** One thing as text, for the account. Null when it is not here. */
 export function textOf(key: string): string | null {
-  const v = key === 's_prefs' ? state.prefs : key === 's_hide' ? state.hide : key.startsWith('f_') ? fileOf(key) : state.items[key.slice(2)]
+  const { conn } = state
+  const v = key === 's_conn' ? conn?.shared && { url: conn.url, key: conn.key } : key === 's_prefs' ? state.prefs : key === 's_hide' ? state.hide : key.startsWith('f_') ? fileOf(key) : state.items[key.slice(2)]
   return v ? JSON.stringify(v) : null
 }
 /** Saves part of the board without noting it as a change made here. */
-function keep<K extends 'items' | 'files' | 'prefs' | 'hide'>(k: K, v: State[K]) {
+function keep<K extends 'items' | 'files' | 'prefs' | 'hide' | 'conn' | 'gcal'>(k: K, v: State[K]) {
   if (!local.set(k, v)) return false
   emit({ [k]: v } as Partial<State>)
   return true
 }
 /** Takes in what another device saved. What cannot be read is left as it is here. False when this browser refused to save. */
 export function absorb(things: { key: string; v: string | null }[]): boolean {
-  const items = { ...state.items }
-  let { files, prefs, hide } = state
+  const items = { ...state.items }, was = state.conn
+  let { files, prefs, hide, conn } = state
   for (const { key, v } of things) {
     let x: unknown
     try { x = v == null ? null : JSON.parse(v) } catch { continue }
@@ -127,9 +129,12 @@ export function absorb(things: { key: string; v: string | null }[]): boolean {
     else if (key.startsWith('f_')) { const f = x ? readFile(x) : null; if (f || !x) files = [...files.filter((o) => o.id !== decodeURIComponent(id)), ...(f ? [f] : [])] }
     else if (key === 's_prefs' && x) prefs = readPrefs(x)
     else if (key === 's_hide' && x) hide = readHide(x)
+    else if (key === 's_conn') { const c = readConn(x); if (c) conn = { ...c, shared: true }; else if (!x && conn?.shared) conn = null }
   }
   if (!things.length) return true
   const ok = keep('items', items) && (files === state.files || keep('files', files)) && (prefs === state.prefs || keep('prefs', prefs)) && (hide === state.hide || keep('hide', hide))
+    && (conn === state.conn || (keep('conn', conn) && (!!conn || keep('gcal', noCal))))
+  if (conn !== was) emit({ link: '' })
   applyZone()
   return ok
 }

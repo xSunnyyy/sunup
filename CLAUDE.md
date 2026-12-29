@@ -7,7 +7,7 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 - The repo stays public for now. Never commit real items, bills, calendar data or an export. That includes test data: make names up, never copy them from Sunny's messages or screenshots.
 - **Firebase is for sign-in and sync only**, and optional. Without the `VITE_FIREBASE` setting nothing about accounts is shown. Browser storage is still the board; the account is a copy of it. Backup files stay.
 - **Anyone may sign in**, and each gets a board only they can open. This replaces the spec's rule of locking it to Sunny's UID.
-- The Google Calendar address and key never go to the account.
+- The Google Calendar address and key go to the account only when someone ticks the box for it in Settings. It is off until then.
 - Google Calendar works without it: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device. Reading only, by choice. Do not add calendar writing.
 - Outlook and other calendars come in as `.ics` files added by hand in Settings. `src/logic/ics.ts` reads them.
 - The look is Sunny's own redesign, not the prototype's: a month calendar with to-dos under it, and the picked day's schedule with the budget under that. The line across the top, the week list and the line to payday are gone.
