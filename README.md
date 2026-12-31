@@ -92,7 +92,7 @@ Never put the address or the key in your fork. They belong only in the board's s
 | `Calendar is not defined` when you press Run | `appsscript.json` was not replaced or not saved. Do steps 3 to 5 again. |
 | The address is refused | It must start with `https://script.google.com/macros/s/` and end with `/exec`, not `/dev`. |
 
-**If the key gets out,** run `newKey` again. The old key stops working at once, so enter the new one on each device.
+**If the key gets out,** run `newKey` again. The old key stops working at once, so enter the new one on each device. If you ticked **Use this calendar on all my devices**, enter it on one of them and the rest follow.
 
 **If you change the script,** use **Deploy**, **Manage deployments**, the pencil, **New version**, **Deploy**. The address stays the same.
 
@@ -161,6 +161,8 @@ This adds **Sign in with Google** to Settings. It uses Firebase's free Spark pla
 11. Refresh the board twice. Open Settings, and under **Your account** press **Sign in with Google**. Do the same on each device.
 
 The first time a device signs in, its board and the one online are joined, and nothing is lost. After that a change shows on the others within seconds. Changes made offline are sent later. If two devices change the same thing, the newer change stays.
+
+The free plan has a daily limit that everyone who signs in to your board shares. If it runs out, changes wait on each device and are sent when it resets.
 
 The Google Calendar script's address and key stay on the device where you typed them. To send them to your other devices, open Settings there, and under **Google Calendar** tick **Use this calendar on all my devices**. This saves the key in the database, where whoever runs the Firebase project could use it to read that calendar.
 

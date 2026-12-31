@@ -93,6 +93,20 @@ describe('parse, added', () => {
     ['trash every friday', { repeat: 'weekly' }],
     ['call mom at 230', { time: 14.5 }],
   ])('%s', (raw, want) => expect(parse(raw, T, 8)).toMatchObject(want))
+  it.each<[string, object]>([
+    ['buy shoes $80', { kind: 'task', name: 'Buy shoes $80' }],
+    ['call bank about $35 fee', { name: 'Call bank about $35 fee' }],
+    ['dinner with Sam $50 friday 7pm', { kind: 'event', name: 'Dinner with Sam $50', time: 19 }],
+    ['dinner at 730 $50', { name: 'Dinner $50', time: 7.5 }],
+    ['read for 30 minutes', { kind: 'task', name: 'Read for 30 minutes' }],
+    ['practice guitar for 2 hours tomorrow', { name: 'Practice guitar for 2 hours', date: '2026-12-26' }],
+    ['rent $1500 due friday 5pm', { kind: 'bill', name: 'Rent 5pm', amount: 1500 }],
+    ['call bob 25/12', { kind: 'task', name: 'Call bob 25/12' }],
+    ['pay bob 25/12 $40', { kind: 'bill', name: 'Bob 25/12', amount: 40 }],
+    ['call bob at 15pm', { name: 'Call bob at 15pm' }],
+    ['dinner tonight for 2 hours', { kind: 'event', name: 'Dinner', time: 19, dur: 2 }],
+    ['call mom at 3pm for 20 min', { name: 'Call mom', time: 15, dur: 1 / 3 }],
+  ])('keeps the words it has no place for: %s', (raw, want) => expect(parse(raw, T, 8)).toMatchObject(want))
   it('does not take other numbers for a time', () => {
     expect(parse('meet at 200 main st', T, 8).time).toBeUndefined()
     expect(parse('dinner mon', T, 8)).not.toHaveProperty('days')

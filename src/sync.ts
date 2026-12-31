@@ -49,7 +49,7 @@ export async function syncHomelab() {
   const updated = new Date(now).toISOString()
   try {
     const r = await fetch('/api/homelab', { signal: AbortSignal.timeout(20e3) })
-    if (r.status === 404) return // Not set up.
+    if (r.status === 404) { if (was?.live) save(undefined); return } // Not set up, or no longer.
     const a = await r.json() as { down?: string[]; lost?: boolean }
     if (Array.isArray(a.down)) save({ updated, down: a.down, live: true })
     else if (a.lost) save({ updated: was?.live ? was.updated : updated, down: [], live: true, lost: { since: was?.lost?.since ?? updated, times: (was?.lost?.times ?? 0) + 1 } })

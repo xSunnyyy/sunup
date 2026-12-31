@@ -45,6 +45,20 @@ describe('bills', () => {
   })
 })
 
+describe('what is left of the paycheck', () => {
+  const pay: Item = { kind: 'payday', name: 'Payday', date: '2027-01-01', repeat: 'biweekly', amount: 1000 }
+  const left = (...b: Item[]) => board({ items: items(pay, ...b) }).money.left
+  it('does not go up when an old bill is paid from it', () => {
+    // This paycheck came on December 18.
+    const old = (paid: Item['paid']) => left(bill({ date: '2026-12-10', amount: 300, paid }))
+    expect([old({}), old({ '2026-12-10': T }), old({ '2026-12-10': '2026-12-18' }), old({ '2026-12-10': '2026-12-17' })]).toEqual([700, 700, 700, 1000])
+  })
+  it('is exactly nothing when the bills take all of it', () => {
+    const b = [0.11, 33.2, 17.35].map((amount) => bill({ amount }))
+    expect(board({ items: items({ ...pay, amount: 50.66 }, ...b) }).money).toMatchObject({ left: 0, sum: 50.66 })
+  })
+})
+
 describe('the line', () => {
   const party = items({ kind: 'event', name: 'Party', date: T, time: 22, dur: 3 })
   it('carries an event past midnight into the next day', () => {

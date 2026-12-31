@@ -34,6 +34,8 @@ export interface State { items: Items; gcal: GCal
   me: { uid: string; email: string; seen: number; top?: number; joined?: boolean; out?: boolean } | null
   /** What changed here and is not in the account yet. */
   dirty: Dirty
+  /** The browser refused to save the last setting changed. */
+  unsaved?: boolean
 }
 export type Undo = { id: string; was: Item | null }[]
 
@@ -67,8 +69,8 @@ if (!seeded) {
 let state = load()
 const subs = new Set<() => void>()
 const emit = (next: Partial<State>) => { state = { ...state, ...next }; if (next.gcal || next.files) state = withCal(state); subs.forEach((f) => f()) }
-// Another tab saved something.
-addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== 'mb-draft') { emit({ ...load(), link: state.link }); applyZone() } })
+// Another tab saved something. A new calendar address or key ends the request made with the old one.
+addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== 'mb-draft') { emit({ ...load(), link: e.key === 'mb-conn' ? '' : state.link, unsaved: state.unsaved }); applyZone() } })
 
 export const get = () => state
 /** Changes settings or feeds, and saves everything but the passing state of the link. */
@@ -77,8 +79,9 @@ export function patch(next: Partial<Pick<State, 'gcal' | 'files' | 'feeds' | 'pr
   if (next.hide) mark('s_hide')
   if (next.conn !== undefined && (next.conn?.shared || state.conn?.shared)) mark('s_conn')
   if (next.files) mark(...[...new Set([...next.files, ...state.files])].filter((f) => next.files!.includes(f) !== state.files.includes(f)).map((f) => 'f_' + encodeURIComponent(f.id)))
-  for (const [k, v] of Object.entries(next)) if (k !== 'link') local.set(k, v)
-  emit(next)
+  const kept = Object.entries(next).map(([k, v]) => k === 'link' || local.set(k, v)).every(Boolean)
+  // A forecast or calendar that was not saved is fetched again. What someone chose is not.
+  emit(next.prefs || next.hide || next.conn !== undefined ? { ...next, unsaved: !kept } : next)
   if (next.prefs) applyZone()
 }
 /** Moves the board to the time zone in Settings, or the device's. Saved events follow; hourly rain waits for a new forecast. */

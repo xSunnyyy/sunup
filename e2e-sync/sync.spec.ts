@@ -169,3 +169,28 @@ test('the calendar key goes to other devices only when asked, and can be taken b
   await b.getByRole('button', { name: 'Disconnect on all devices' }).click()
   await expect(a.getByLabel('Script address')).toBeVisible()
 })
+
+test('a device with its own key keeps it when sharing stops elsewhere', async ({ browser }) => {
+  const email = who() + '@example.com', conn = (key: string) => JSON.stringify({ url: 'https://script.google.com/macros/s/made-up/exec', key })
+  const a = await device(browser), b = await device(browser)
+  for (const [p, key] of [[a, 'one'], [b, 'two']] as const) {
+    await p.route('https://script.google.com/**', (r) => r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { cals: [] } }))
+    await p.evaluate((c) => { localStorage['mb-conn'] = c }, conn(key))
+    await p.reload()
+  }
+  await signIn(a, email); await saved(a)
+  const tick = a.getByLabel('Use this calendar on all my devices')
+  await tick.check(); await saved(a)
+  await tick.uncheck(); await saved(a)
+  await signIn(b, email); await saved(b)
+  expect(await b.evaluate(() => localStorage['mb-conn'] as string)).toBe(conn('two'))
+})
+
+test('bills paid on either device stay paid when their boards are joined', async ({ browser }) => {
+  const email = who() + '@example.com', rent = (paid: object) => ({ kind: 'bill', name: 'Rent', date: '2030-01-10', amount: 30, repeat: 'monthly', dom: 10, paid })
+  const a = await device(browser, { a: rent({ '2030-01-10': '2030-01-09' }) }), b = await device(browser, { b: rent({ '2030-02-10': '2030-02-09' }) })
+  await signIn(a, email); await saved(a)
+  await signIn(b, email); await saved(b)
+  const paid = (p: Page) => p.evaluate(() => Object.values(JSON.parse(localStorage['mb-items']) as Record<string, { paid: object }>).map((v) => Object.keys(v.paid).sort()))
+  for (const p of [a, b]) await expect.poll(() => paid(p)).toEqual([['2030-01-10', '2030-02-10']])
+})

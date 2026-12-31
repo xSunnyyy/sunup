@@ -84,6 +84,8 @@ export function parseAll(text: string, today: string, nowH: number, force: Recor
   return out
 }
 
+const MONEY = '\uf000', TIME = '\uf001', LONG = '\uf002'
+
 /** Sorts one typed line into calendar, to do, bill, payday or note. */
 export function parse(raw: string, today: string, nowH: number, force?: Kind): Item {
   const need = NEED.test(raw.trim()), said = raw.trim().replace(NEED, '')
@@ -91,9 +93,16 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
   let m: RegExpMatchArray | null
   let date: string | null = null, last: string | null = null, time: number | null = null, dur: number | null = null
   let amount: number | null = null, repeat: Repeat = '', dom: number | null = null, tonight = false
-  const take = (re: RegExp) => {
+  const take = (re: RegExp, leave = ' ') => {
     const x = s.match(re)
-    if (x) s = s.replace(x[0], () => ' ')
+    if (x) s = s.replace(x[0], () => leave)
+    return x
+  }
+  // An amount, a time and a length leave a mark where they stood, so they can go back when the item has no place for them.
+  const spot: Record<string, string> = {}
+  const lift = (re: RegExp, mark: string) => {
+    const x = take(re, ` ${mark} `)
+    if (x) spot[mark] = x[0]
     return x
   }
   const t = D(today), dow = t.getUTCDay(), Y = t.getUTCFullYear()
@@ -105,7 +114,7 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
   const soon = (m0: number, d: number) => (mk(Y, m0, d) < today ? mk(Y + 1, m0, d) : mk(Y, m0, d))
   const month = (x: string) => MO.indexOf(x.slice(0, 3).toLowerCase())
 
-  if ((m = take(/\$ ?(\d[\d,]*(?:\.\d{1,2})?)/))) amount = +m[1]!.replace(/,/g, '')
+  if ((m = lift(/\$ ?(\d[\d,]*(?:\.\d{1,2})?)/, MONEY))) amount = +m[1]!.replace(/,/g, '')
 
   const picked = weekdays(s)
   if (picked) { repeat = 'days'; s = s.replace(picked.text, ' '); take(/\b(daily|weekly|every ?day|every week)\b/i) }
@@ -135,7 +144,7 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
     date = mk(y, a, +m[2]!)
     last = mk(b < a ? y + 1 : y, b, +m[4]!)
   } else if ((m = take(MONTH_DAY))) date = m[3] ? mk(+m[3], month(m[1]!), +m[2]!) : soon(month(m[1]!), +m[2]!)
-  else if ((m = take(/\b(?:on )?(\d{1,2})\/(\d{1,2})\b/))) { if (+m[1]! < 13) date = soon(+m[1]! - 1, +m[2]!) }
+  else if ((m = take(/\b(?:on )?(0?[1-9]|1[0-2])\/(\d{1,2})\b/))) date = soon(+m[1]! - 1, +m[2]!)
   else if ((m = take(/\b(?:on )?(?:the )?(\d{1,2})(?:st|nd|rd|th)\b/i))) {
     dom = Math.min(31, +m[1]!)
     date = mk(Y, t.getUTCMonth(), dom)
@@ -151,7 +160,7 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
   const hr = (h: string, mi: string | undefined, ap: string | undefined, pm = 0) => +h % 12 + (ap ? (/p/i.test(ap) ? 12 : 0) : pm) + (+(mi ?? 0) || 0) / 60
   // A range of days is all day, so any time in it stays in the name instead of being lost.
   if (!last) {
-    if ((m = take(/\b(?:from |at )?(\d{1,2})(?::(\d\d))? ?(am|pm)? ?(?:-|–|to) ?(\d{1,2})(?::(\d\d))? ?(am|pm)\b/i))) {
+    if ((m = lift(/\b(?:from |at )?(\d{1,2})(?::(\d\d))? ?(am|pm)? ?(?:-|–|to) ?(\d{1,2})(?::(\d\d))? ?(am|pm)\b/i, TIME))) {
       const e = hr(m[4]!, m[5], m[6])
       time = hr(m[1]!, m[2], m[3] || m[6])
       if (time >= e && !m[3]) {
@@ -159,20 +168,20 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
         if (time >= e) time += 12 // "10-1am" starts at night
       }
       dur = e > time ? e - time : e === time ? 1 : e + 24 - time
-    } else if ((m = take(/\b(?:at )?(\d{1,2})(?::?([0-5]\d))? ?([ap])\.?m\b\.?/i))) { if (+m[1]! < 13 && +m[1]!) time = hr(m[1]!, m[2], m[3]) }
-    else if (take(/\b(?:at )?noon\b/i)) time = 12
-    else if ((m = take(/\b(?:at )?([01]?\d|2[0-3]):([0-5]\d)\b/))) time = +m[1]! + (+m[1]! < 7 ? 12 : 0) + +m[2]! / 60
-    else if ((m = take(/\bat (1[0-2]|[1-9])([0-5]\d)\b(?=\s*(?:$|,|(?:on|every|each|for|today|tomorrow|tonight)\b))/i))) time = +m[1]! % 12 + (+m[1]! < 7 || m[1] === '12' || tonight ? 12 : 0) + +m[2]! / 60
+    } else if ((m = lift(/\b(?:at )?(\d{1,2})(?::?([0-5]\d))? ?([ap])\.?m\b\.?/i, TIME))) { if (+m[1]! < 13 && +m[1]!) time = hr(m[1]!, m[2], m[3]) }
+    else if (lift(/\b(?:at )?noon\b/i, TIME)) time = 12
+    else if ((m = lift(/\b(?:at )?([01]?\d|2[0-3]):([0-5]\d)\b/, TIME))) time = +m[1]! + (+m[1]! < 7 ? 12 : 0) + +m[2]! / 60
+    else if ((m = lift(/\bat (1[0-2]|[1-9])([0-5]\d)\b(?=\s*(?:$|,|\uf000|(?:on|every|each|for|today|tomorrow|tonight)\b))/i, TIME))) time = +m[1]! % 12 + (+m[1]! < 7 || m[1] === '12' || tonight ? 12 : 0) + +m[2]! / 60
     else if ((m = s.match(/\bat (\d{1,2})\b(?!\s*(st|street|ave|%|\.))/i)) && +m[1]! > 0 && +m[1]! < 13) {
       const h = +m[1]!
-      take(/\bat (\d{1,2})\b/i)
+      lift(/\bat (\d{1,2})\b/i, TIME)
       time = h % 12 + (h < 7 || h === 12 || tonight || (/\b(dinner|movie|concert|party|drinks|date night)\b/i.test(raw) && h < 12) ? 12 : 0)
     }
-    if ((m = take(/\bfor (?:(\d+(?:\.\d)?)|an?|(half an)) ?(h(?:ou)?rs?|min(?:ute)?s?)\b/i))) dur = m[2] ? 0.5 : /^h/i.test(m[3]!) ? +(m[1] || 1) : +(m[1] || 1) / 60
+    if ((m = lift(/\bfor (?:(\d+(?:\.\d)?)|an?|(half an)) ?(h(?:ou)?rs?|min(?:ute)?s?)\b/i, LONG))) dur = m[2] ? 0.5 : /^h/i.test(m[3]!) ? +(m[1] || 1) : +(m[1] || 1) / 60
   }
 
   const line = said, verb = need || VERB.test(line), pay = /^pay\b/i.test(line), bang = /^!/.test(line)
-  if (amount == null && (BILL.test(line) || pay || force === 'bill') && (m = take(/\b(\d{2,5}(?:\.\d\d)?)\b/))) amount = +m[1]!
+  if (amount == null && (BILL.test(line) || pay || force === 'bill') && (m = take(/(?<!\/)\b(\d{2,5}(?:\.\d\d)?)\b(?!\/)/))) amount = +m[1]!
 
   const kind: Kind = force ||
     (/^(payday|pay ?day|paycheck|i get paid|get paid)\b/i.test(line) && (date || repeat) ? 'payday'
@@ -181,6 +190,9 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
       : verb || pay || date || bang || repeat || hidden(line) ? 'task' : 'note')
 
   if (kind === 'bill') s = s.replace(/\b(pay|due|bill|the)\b/gi, ' ').replace(/\bautopay\b/gi, ' ')
+  if (kind === 'event' && tonight && time == null) time = 19
+  const timed = time != null && (kind === 'event' || kind === 'task'), used: Record<string, boolean> = { [MONEY]: kind === 'bill' || kind === 'payday', [TIME]: timed, [LONG]: timed }
+  s = s.replace(/[\uf000-\uf002]/g, (c) => (used[c] ? ' ' : spot[c] ?? ' '))
   let name = (kind === 'note' ? raw.trim() : s.replace(/^\s*!/, '').replace(/\s+/g, ' ').trim()
     .replace(/^(on|at|by|the|due|every)\s+/i, '').replace(/(\s+(on|at|by|due|from|for|the|of|every|@))+$/i, '').replace(/[\s,;:-]+$/, '').trim()) || line
   name = name.charAt(0).toUpperCase() + name.slice(1)
@@ -198,8 +210,7 @@ export function parse(raw: string, today: string, nowH: number, force?: Kind): I
     // With no date given, start on a day the pattern allows rather than on today.
     if (repeat === 'days' || repeat === 'weekdays' || (repeat === 'semimonthly' && !date)) if (!fits(rule, base)) it.date = nextOf(rule, base) ?? base
   }
-  if (kind === 'event' && tonight && time == null) time = 19
-  if ((kind === 'event' || kind === 'task') && time != null) { it.time = time; it.dur = dur || (kind === 'task' ? 0.5 : 1) }
+  if (timed) { it.time = time; it.dur = dur || (kind === 'task' ? 0.5 : 1) }
   if (kind === 'event' && last && diff(last, base) > 0) it.last = last
   if (kind === 'bill') { it.amount = amount; it.auto = /\bauto-?pay\b/i.test(line); it.paid = {} }
   if (kind === 'payday') { it.name = 'Payday'; if (amount != null) it.amount = amount }

@@ -34,12 +34,13 @@ function got(remote: Remote[], upTo: number) {
   const { me, items, files, prefs, hide } = get()
   if (!me) return
   if (!me.joined) {
-    const has = new Set(remote.filter((r) => r.v != null).map((r) => r.key)), { drop, send } = join(items, remote)
+    const has = new Set(remote.filter((r) => r.v != null).map((r) => r.key)), { drop, send, ticked } = join(items, remote)
     if (has.size && !clearSamples()) return
     const keys = [...send.map((id) => 'i_' + id), ...files.map((f) => 'f_' + encodeURIComponent(f.id)),
       ...(Object.keys(prefs).length ? ['s_prefs'] : []), ...(Object.keys(hide).length ? ['s_hide'] : [])].filter((k) => !has.has(k))
-    if (!absorb(drop.map((id) => ({ key: 'i_' + id, v: null })))) return
-    mark(...keys)
+    if (!absorb([...drop.map((id) => ({ key: 'i_' + id, v: null })), ...ticked.map(([id, v]) => ({ key: 'i_' + id, v: JSON.stringify(v) }))])) return
+    setMe({ ...me, top: Math.max(me.top ?? 0, ...remote.map((r) => r.t)) }) // So that what was ticked counts as newer than the account's.
+    mark(...keys, ...ticked.map(([id]) => 'i_' + id))
   }
   const waiting = dirty(), won = take(remote, waiting)
   // When this browser refuses to save, the same changes are asked for again next time.

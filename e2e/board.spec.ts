@@ -188,6 +188,35 @@ test('reads Google Calendar through the script, then says when it is out of date
   await expect(page.locator('#stat')).toContainText('Calendar last updated 10:20 am. Retry')
   await expect(page.locator('#line')).toContainText('Dentist <i>')
 })
+test('asks with the new key when another tab changes it during a request', async ({ page, context }) => {
+  await start(page, true)
+  const keys: string[] = []
+  await page.route('https://script.google.com/**', async (r) => {
+    const { key } = JSON.parse(r.request().postData()!) as { key: string }
+    keys.push(key)
+    if (key === 'old') return // Never answers.
+    await r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { cals: [{ id: 'c', name: 'Home', events: [] }] } })
+  })
+  const set = (p: Page, key: string) => p.evaluate((k) => { localStorage['mb-conn'] = JSON.stringify({ url: 'https://script.google.com/macros/s/made-up/exec', key: k }) }, key)
+  const other = await context.newPage()
+  await other.route('https://script.google.com/**', (r) => r.abort())
+  await start(other, true)
+  await set(other, 'old')
+  await expect.poll(() => keys).toEqual(['old'])
+  await set(other, 'new')
+  await expect.poll(() => keys).toEqual(['old', 'new'])
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click()
+  await expect(page.getByRole('dialog')).toContainText('Connected, 1 calendars.')
+})
+test('says when a setting could not be saved', async ({ page }) => {
+  await start(page)
+  await page.evaluate(() => { const s = Storage.prototype as Storage & { was?: Storage['setItem'] }; s.was = s.setItem; s.setItem = () => { throw new Error('full') } })
+  await page.getByRole('button', { name: 'Hide amounts' }).click()
+  await expect(page.locator('#stat')).toContainText('The last setting you changed wasn’t saved.')
+  await page.evaluate(() => { const s = Storage.prototype as Storage & { was?: Storage['setItem'] }; s.setItem = s.was! })
+  await page.getByRole('button', { name: 'Show amounts' }).click()
+  await expect(page.locator('#stat')).not.toContainText('wasn’t saved')
+})
 test('says when the key is wrong', async ({ page }) => {
   await start(page, true)
   await connect(page, () => ({ error: 'key' }))
@@ -270,8 +299,8 @@ test('can be installed', async ({ page, request }) => {
   for (const i of m.icons) expect((await request.get('/' + i.src)).headers()['content-type']).toBe('image/png')
 })
 test('shows the homelab only when something is wrong', async ({ page }) => {
-  let reply: object = { down: [] }
-  await page.route('**/api/homelab', (r) => r.fulfill({ json: reply }))
+  let reply: object = { down: [] }, status = 200
+  await page.route('**/api/homelab', (r) => r.fulfill({ json: reply, status }))
   await start(page, true)
   const line = page.locator('#day .bad')
   // One minute at a time: a bigger jump would also run out a request's timeout.
@@ -285,6 +314,12 @@ test('shows the homelab only when something is wrong', async ({ page }) => {
   await expect(line).toHaveText(/^Homelab unreachable since 10:\d\d am$/)
   reply = { down: [] }
   await minutes(3)
+  await expect(line).toHaveCount(0)
+  reply = { down: ['Music'] }
+  await minutes(6)
+  await expect(line).toHaveCount(1)
+  status = 404 // The setting was taken away.
+  await minutes(6)
   await expect(line).toHaveCount(0)
 })
 test('a packed day stays readable', async ({ page }) => {

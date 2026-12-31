@@ -149,9 +149,11 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
       for (let i = 0; i < 62; i++) if (paidPattern(payday, plus(T, -i))) { start = plus(T, -i); break }
       left = payday.amount
       for (const b of bills) for (const d of occ(b, b.auto ? start : b.date, plus(end, -1)))
-        if (d >= start || !b.paid?.[d]) left -= b.amount || 0
+        // An older bill comes out of the paycheck it was paid from.
+        if (d >= start || (b.paid?.[d] ?? T) >= start) left -= b.amount || 0
+      left = cents(left)
     }
-    return { end, left, rows: now, after, un, sum: un.reduce((t, r) => t + (r.b.amount || 0), 0), blank: un.filter((r) => r.b.amount == null).length }
+    return { end, left, rows: now, after, un, sum: cents(un.reduce((t, r) => t + (r.b.amount || 0), 0)), blank: un.filter((r) => r.b.amount == null).length }
   }
   const money = sortMoney()
 
@@ -268,5 +270,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     sample: rows.some((v) => v.sample) || !!G.sample || !!feeds.sample,
   }
 }
+/** Adding decimals drifts, and a drift below zero would read as short. */
+const cents = (n: number) => Math.round(n * 100) / 100 || 0
 /** Up to the next quarter hour. */
 export const quarter = (h: number) => Math.ceil(h * 4 - 0.01) / 4

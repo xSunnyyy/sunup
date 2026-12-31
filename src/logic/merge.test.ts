@@ -14,8 +14,18 @@ describe('sync', () => {
   it('joins two boards without losing anything or doubling what is on both', () => {
     const here = { a: bill('Rent'), b: bill('Water '), c: { kind: 'note', name: 'Mine' } as Item, p: { kind: 'payday', name: 'Payday', date: '2027-01-08' } as Item, x: bill('Example', { sample: true }), z: bill('Same id') }
     expect(join(here, [at('q', bill('water')), at('r', { kind: 'payday', name: 'Payday', date: '2027-01-15' }), at('z', bill('Theirs')), at('c', null)]))
-      .toEqual({ drop: ['b', 'p'], send: ['a', 'c'] })
+      .toEqual({ drop: ['b', 'p'], send: ['a', 'c'], ticked: [] })
     expect(join(here, []).drop).toEqual([])
+  })
+  it('keeps what was paid or done on either board', () => {
+    const rent = (paid: Item['paid']) => bill('Rent', { repeat: 'monthly', paid }), lamp: Item = { kind: 'task', name: 'Lamp', date: '2027-01-10' }
+    const here = { a: rent({ '2027-01-10': '2027-01-09' }), same: rent({ '2027-03-10': '2027-03-01' }), l: { ...lamp, done: '2027-01-11' } }
+    const r = join(here, [at('z', rent({ '2027-02-10': '2027-02-10' })), at('same', bill('Rent, renamed', { paid: {} })), at('l', lamp)])
+    expect(r).toMatchObject({ drop: ['a'], send: [] })
+    expect(Object.fromEntries(r.ticked)).toEqual({
+      z: rent({ '2027-01-10': '2027-01-09', '2027-02-10': '2027-02-10' }), same: bill('Rent, renamed', { paid: { '2027-03-10': '2027-03-01' } }), l: here.l,
+    })
+    expect(join(here, Object.entries(here).map(([id, v]) => at(id, v))).ticked).toEqual([])
   })
   it('reads the settings however they were pasted', () => {
     const want = { apiKey: 'k-1', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: '1:2:web:3' }

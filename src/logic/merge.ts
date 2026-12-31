@@ -1,6 +1,6 @@
 // How a device and an account come to agree. Everything on the board is one of these things, by key:
-// i_ an item, f_ a calendar file, s_prefs and s_hide the settings.
-import type { Items } from './types'
+// i_ an item, f_ a calendar file, s_prefs and s_hide the settings, s_conn the calendar script's address and key.
+import type { Item, Items } from './types'
 
 /** One thing as the account holds it. No text means it was deleted. `t` is when it was changed, by that device's clock. */
 export interface Remote { key: string; v: string | null; t: number }
@@ -15,19 +15,23 @@ const same = (v: { kind?: unknown; name?: unknown; date?: unknown; time?: unknow
 
 /**
  * The first time a device joins an account, both may already hold a board. Keeps everything from both, less what is
- * plainly on both and a second payday.
+ * plainly on both and a second payday. What was paid or done on either stays so: `ticked` is the account's copy with that added.
  */
-export function join(items: Items, remote: Remote[]): { drop: string[]; send: string[] } {
+export function join(items: Items, remote: Remote[]): { drop: string[]; send: string[]; ticked: [string, Item][] } {
   const live = remote.filter((r) => r.v != null && r.key.startsWith('i_')), ids = new Set(live.map((r) => r.key.slice(2)))
-  const theirs = live.flatMap((r) => { try { return [JSON.parse(r.v!) as { kind?: string }] } catch { return [] } })
-  const seen = new Set(theirs.map(same)), paid = theirs.some((v) => v.kind === 'payday')
-  const drop: string[] = [], send: string[] = []
+  const theirs = new Map(live.flatMap((r): [string, Item][] => { try { return [[r.key.slice(2), JSON.parse(r.v!) as Item]] } catch { return [] } }))
+  const seen = new Map([...theirs].map(([id, v]) => [same(v), id])), paid = [...theirs.values()].some((v) => v.kind === 'payday')
+  const drop: string[] = [], send: string[] = [], ticked = new Map<string, Item>()
   for (const [id, v] of Object.entries(items)) {
-    if (v.sample || ids.has(id)) continue
+    if (v.sample) continue
+    const twin = ids.has(id) ? id : seen.get(same(v)), t = twin && (ticked.get(twin) ?? theirs.get(twin))
+    if (twin && t && t.kind === v.kind && ((v.done && !t.done) || Object.keys(v.paid ?? {}).some((d) => !t.paid?.[d])))
+      ticked.set(twin, { ...t, ...(v.done && { done: t.done ?? v.done }), ...(v.paid && { paid: { ...v.paid, ...t.paid } }) })
+    if (ids.has(id)) continue
     if (seen.has(same(v)) || (paid && v.kind === 'payday')) drop.push(id)
     else send.push(id)
   }
-  return { drop, send }
+  return { drop, send, ticked: [...ticked] }
 }
 
 /** The settings Firebase shows for a web app, pasted as they are, with or without the code around them. */
