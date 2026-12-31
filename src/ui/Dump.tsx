@@ -53,7 +53,7 @@ export function Dump() {
   return (
     <section id="dump" aria-label="Brain dump">
       <form id="form" onSubmit={(e) => { e.preventDefault(); sort() }}>
-        <textarea id="box" ref={box} rows={1} aria-label="Brain dump" placeholder="What's on your mind?" enterKeyHint="done" value={text}
+        <textarea id="box" ref={box} rows={1} aria-label="Brain dump" placeholder="What’s on your mind?" enterKeyHint="done" value={text}
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sort() }

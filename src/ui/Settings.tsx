@@ -98,7 +98,7 @@ export function Settings() {
       : gcal.sample ? '' : `Connected, ${gcal.cals.length} calendars. Updated ${clock(nowIn(new Date(gcal.at)).N)}.`
 
   return <>
-    <h2>Settings</h2>
+    <div className="act stick"><h2>Settings</h2><Close /></div>
     {canSync && <Account />}
     <h3>Weather</h3>
     {prefs.place && <p>{prefs.place.name}{!b.weather(b.T) && <span className="q">, no forecast yet</span>}</p>}
@@ -160,7 +160,5 @@ export function Settings() {
       <input ref={file} type="file" accept=".json,application/json" aria-label="Backup file" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} />
     </div>
     {wrong && <p role="alert">{wrong}</p>}
-
-    <div className="act" style={{ marginTop: 20 }}><Close /></div>
   </>
 }

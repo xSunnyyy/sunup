@@ -38,12 +38,12 @@ export function Month() {
       <div className="grid" ref={grid}>
         {days.map((s) => {
           const timed = b.timed(s).filter((e) => !e.cont), todo = b.loose(s) + timed.filter((e) => e.kind === 'task').length, due = b.billsOn(s).length
-          const events = timed.filter((e) => e.kind !== 'task').length + b.whole(s).length, things = events + todo
+          const events = timed.filter((e) => e.kind !== 'task').length + b.whole(s).length
           const rough = b.rough(s), signs: Mark[] = [...(b.isPayday(s) ? ['payday' as const] : []), ...(MKT[s] ? ['market' as const] : []), ...(rough ? ['weather' as const] : [])]
           // Whatever else is on a day full of events keeps its mark.
           const marks: Mark[] = [...Array<Mark>(Math.min(events, Math.max(1, 3 - +!!due - +!!todo - signs.length))).fill('event'), ...(todo ? ['task' as const] : []), ...(due ? ['bill' as const] : []), ...signs]
           marks.forEach((k) => used.add(k))
-          const says = [fmt(s, { weekday: 'long', month: 'long', day: 'numeric' }), s === T && 'today', things && `${things} thing${things > 1 ? 's' : ''}`, due && `${due} bill${due > 1 ? 's' : ''} due`, b.isPayday(s) && 'Payday', MKT[s], rough].filter(Boolean).join(', ')
+          const says = [fmt(s, { weekday: 'long', month: 'long', day: 'numeric' }), s === T && 'today', events && `${events} event${events > 1 ? 's' : ''}`, todo && `${todo} to-do${todo > 1 ? 's' : ''}`, due && `${due} bill${due > 1 ? 's' : ''} due`, b.isPayday(s) && 'Payday', MKT[s], rough].filter(Boolean).join(', ')
           return (
             <button key={s} className={s.startsWith(m) ? 'd' : 'd out'} aria-label={says} aria-pressed={s === sel} aria-current={s === T ? 'date' : undefined}
               tabIndex={s === (days.includes(sel) ? sel : first) ? 0 : -1} onKeyDown={(e) => key(e, s)} onClick={() => { show(s); scrollToDay() }}>
