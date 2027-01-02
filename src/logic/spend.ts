@@ -30,7 +30,7 @@ export type Span = 'pay' | 'month' | 'year'
 /** `payStart` is the last payday, when one is set. `bills` are those already taken out of
  * that paycheck, and `monthly` those of this month. */
 export function spend(feeds: Feed[], T: string, payStart: string | null, bills: Bill[] = [], monthly: Bill[] = []) {
-  const cards = feeds.flatMap((f) => f.cards), tx = feeds.flatMap((f) => f.tx).sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0)), real = tx.filter(spent)
+  const cards = feeds.flatMap((f) => f.cards), tx = feeds.flatMap((f) => f.tx).map((t) => (t.cat ? t : { ...t, cat: 'OTHER' })).sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0)), real = tx.filter(spent)
   const sum = (from: string, to: string, of = real) => cents(of.reduce((n, t) => (t.on >= from && t.on <= to ? n + t.amount : n), 0))
   const month = (back: number) => { const d = D(T.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() - back); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }
   const first = month(0) + '-01', last = plus(first, -1), before = month(1)
@@ -57,7 +57,7 @@ export function spend(feeds: Feed[], T: string, payStart: string | null, bills: 
   }
   const owed = cents(cards.reduce((n, c) => n + c.owed, 0)), end = plus(month(-1) + '-01', -1)
   return {
-    cards, tx, owed, month: now, pay: sum(starts.pay, T),
+    cards, tx, starts, owed, month: now, pay: sum(starts.pay, T),
     /** Bought on credit since payday and not paid off yet, so it has still to come out of checking. */
     toPay: Math.max(0, Math.min(owed, sum(starts.pay, T, real.filter((t) => cards.some((c) => c.id === t.card && c.cash == null))))),
     besides: besides(starts.pay, bills), free: besides(first, monthly), cash: cents(cards.reduce((n, c) => n + (c.cash ?? 0), 0)), credit: cards.filter((c) => c.cash == null).length,

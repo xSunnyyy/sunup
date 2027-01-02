@@ -18,16 +18,16 @@ function Pick<K extends string>({ label, of, on, set }: { label: string; of: [K,
 const Row = ({ name, sub, children }: { name: ReactNode; sub?: ReactNode; children: ReactNode }) => <li className="fact"><span>{name}{sub && <small>{sub}</small>}</span><b>{children}</b></li>
 
 export function Budget() {
-  const { b } = useApp(), { cards, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState('')
+  const { b } = useApp(), { cards, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState(''), [since, setSince] = useState<Span | ''>('')
   useEffect(() => { void syncCards() }, [b.N, has, mine])
   const s = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), full = s.cards.length > 0
   return (
     <main id="tab-budget" className={full ? 'full' : undefined}>
       <Money spent={full ? s.besides : null} bank={s.credit < s.cards.length ? { cash: s.cash, cards: s.toPay } : null} />
-      {full && <><div className="stack wide"><Pulse s={s} /><Months s={s} /></div><Cats s={s} cat={cat} setCat={setCat} /></>}
+      {full && <><div className="stack wide"><Pulse s={s} /><Months s={s} /></div><Cats s={s} cat={cat} pick={(c, span) => { setCat(c); setSince(c && span) }} /></>}
       <div className="stack"><Goals />{full && <Limit s={s} />}</div>
       {(has || mine) && <Cards s={s} mine={mine} />}
-      {full && <Recent s={s} cat={cat} setCat={setCat} />}
+      {full && <Recent s={s} cat={cat} setCat={setCat} since={since} setSince={setSince} />}
     </main>
   )
 }
@@ -62,14 +62,14 @@ function Months({ s }: { s: Sums }) {
   )
 }
 
-function Cats({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) => void }) {
+function Cats({ s, cat, pick }: { s: Sums; cat: string; pick: (c: string, span: Span) => void }) {
   const { b: { usd, payday } } = useApp(), [span, setSpan] = useState<Span>('month')
   const all = s.cats(span), rows = all.length > 6 ? all.slice(0, 5) : all, rest = all.slice(rows.length), total = all.reduce((n, c) => n + c.sum, 0)
   const parts = [...rows, ...(rest.length ? [{ cat: null, sum: rest.reduce((n, c) => n + c.sum, 0), part: rest.reduce((n, c) => n + c.part, 0) }] : [])]
   let at = 0
   return (
     <Pane id="cats" label="Where it goes">
-      <Pick label="Time" of={payday ? SPANS : SPANS.slice(1)} on={span} set={setSpan} />
+      <Pick label="Time" of={payday ? SPANS : SPANS.slice(1)} on={span} set={(k) => { setSpan(k); if (cat) pick(cat, k) }} />
       {all.length ? <>
         <div className="ring inset">
           <svg viewBox="0 0 42 42" aria-hidden="true">{parts.map((p, i) => { const el = <circle key={i} className={'c' + i} cx="21" cy="21" r="17" pathLength="100" strokeDasharray={`${Math.max(0.5, p.part * 100 - (parts.length > 1 ? 1.2 : 0))} 100`} strokeDashoffset={-at} />; at += p.part * 100; return el })}</svg>
@@ -77,7 +77,7 @@ function Cats({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) =>
         </div>
         <ul>{parts.map((p, i) => {
           const inside = <><i className={'c' + i} /><span>{p.cat == null ? 'Everything else' : catName(p.cat)}</span><b>{usd(Math.round(p.sum * 100) / 100)}</b><small>{Math.round(p.part * 100)}%</small></>
-          return <li key={i}>{p.cat == null ? <div className="cat">{inside}</div> : <button className="cat" aria-pressed={cat === p.cat} title="Show these purchases" onClick={() => setCat(cat === p.cat ? '' : p.cat!)}>{inside}</button>}</li>
+          return <li key={i}>{p.cat == null ? <div className="cat">{inside}</div> : <button className="cat" aria-pressed={cat === p.cat} title="Show these purchases" onClick={() => pick(cat === p.cat ? '' : p.cat!, span)}>{inside}</button>}</li>
         })}</ul>
       </> : <p className="none">Nothing spent in this time.</p>}
     </Pane>
@@ -138,10 +138,10 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
   )
 }
 
-function Recent({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) => void }) {
-  const { b: { usd, rel } } = useApp(), [q, setQ] = useState(''), [card, setCard] = useState(''), [n, setN] = useState(8), list = useRef<HTMLUListElement>(null)
+function Recent({ s, cat, setCat, since, setSince }: { s: Sums; cat: string; setCat: (c: string) => void; since: Span | ''; setSince: (k: Span | '') => void }) {
+  const { b: { usd, rel, payday } } = useApp(), [q, setQ] = useState(''), [card, setCard] = useState(''), [n, setN] = useState(8), list = useRef<HTMLUListElement>(null)
   const names = new Map(s.cards.map((c) => [c.id, c.name])), words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const hits = s.tx.filter((t) => (!card || t.card === card) && (!cat || t.cat === cat) && words.every((w) => t.name.toLowerCase().includes(w)))
+  const hits = s.tx.filter((t) => (!card || t.card === card) && (!cat || t.cat === cat) && (!since || t.on >= s.starts[since]) && words.every((w) => t.name.toLowerCase().includes(w)))
   const kinds = [...new Set(s.tx.map((t) => t.cat))].sort((a, b) => catName(a).localeCompare(catName(b)))
   const day = (t: Tx) => { const r = rel(t.on); return r === 'today' || r === 'yesterday' ? r[0]!.toUpperCase() + r.slice(1) : fmt(t.on, { month: 'short', day: 'numeric' }) }
   return (
@@ -149,6 +149,7 @@ function Recent({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) 
       <div className="sift">
         <input type="search" aria-label="Search purchases" placeholder="Search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Kind" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Every kind</option>{kinds.filter(Boolean).map((k) => <option key={k} value={k}>{catName(k)}</option>)}</select>
+        <select aria-label="Time" value={since} onChange={(e) => setSince(e.target.value as Span | '')}><option value="">Any time</option>{(payday ? SPANS : SPANS.slice(1)).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         {s.cards.length > 1 && <select aria-label="Account" value={card} onChange={(e) => setCard(e.target.value)}><option value="">Every account</option>{s.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
       </div>
       <ul ref={list}>{hits.slice(0, n).map((t) => (
