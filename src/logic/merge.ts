@@ -1,5 +1,5 @@
 // How a device and an account come to agree. Everything on the board is one of these things, by key:
-// i_ an item, f_ a calendar file, s_prefs and s_hide the settings, s_conn the calendar script's address and key.
+// i_ an item, f_ a calendar file, s_prefs and s_hide the settings, s_conn the calendar script's address and key, b_ a bank.
 import type { Item, Items } from './types'
 
 /** One thing as the account holds it. No text means it was deleted. `t` is when it was changed, by that device's clock. */

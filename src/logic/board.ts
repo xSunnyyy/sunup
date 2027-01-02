@@ -38,7 +38,7 @@ export function repeats({ repeat, days }: Pick<Item, 'repeat' | 'days'>): string
   if (run && d.length === 5 && !d[0]) return REP.weekdays!
   return ', every ' + (run ? `${names[0]} to ${names.at(-1)}` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
 }
-export const LABEL: Record<Kind, string> = { event: 'Calendar', task: 'To do', bill: 'Bill', note: 'Note', payday: 'Payday' }
+export const LABEL: Record<Kind, string> = { event: 'Calendar', task: 'To do', bill: 'Bill', note: 'Note', payday: 'Payday', goal: 'Savings goal' }
 
 export function rough(w?: WeatherDay) {
   if (!w) return ''
@@ -60,6 +60,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   const rows = Object.entries(items).map(([id, v]) => ({ id, ...v }))
   const all = (k: Kind) => rows.filter((v): v is Row => v.kind === k && !!v.date)
   const events = all('event'), taskRows = all('task'), bills = all('bill'), payday = all('payday')[0]
+  const goals = rows.filter((v) => v.kind === 'goal').sort((a, b) => (a.at || 0) - (b.at || 0))
   const notes = rows.filter((v) => v.kind === 'note').sort((a, b) => (b.at || 0) - (a.at || 0))
 
   const gday = (s: string) => {
@@ -143,17 +144,17 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     now.sort(by)
     after.sort(by)
     const un = now.filter((r) => !r.done)
-    let left: number | null = null
+    let left: number | null = null, last: string | null = null
+    if (payday) for (let i = 0; i < 62 && !last; i++) if (paidPattern(payday, plus(T, -i))) last = plus(T, -i)
     if (payday && end && payday.amount != null) {
-      let start = T
-      for (let i = 0; i < 62; i++) if (paidPattern(payday, plus(T, -i))) { start = plus(T, -i); break }
+      const start = last ?? T
       left = payday.amount
       for (const b of bills) for (const d of occ(b, b.auto ? start : b.date, plus(end, -1)))
         // An older bill comes out of the paycheck it was paid from.
         if (d >= start || (b.paid?.[d] ?? T) >= start) left -= b.amount || 0
       left = cents(left)
     }
-    return { end, left, rows: now, after, un, sum: cents(un.reduce((t, r) => t + (r.b.amount || 0), 0)), blank: un.filter((r) => r.b.amount == null).length }
+    return { end, last, left, rows: now, after, un, sum: cents(un.reduce((t, r) => t + (r.b.amount || 0), 0)), blank: un.filter((r) => r.b.amount == null).length }
   }
   const money = sortMoney()
 
@@ -210,6 +211,13 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     }
     return o.join(' ')
   }
+  /** The same, for the budget. */
+  function sayMoney() {
+    const late = money.un.filter((r) => r.late), till = money.end ? 'before payday' : 'in the next two weeks'
+    if (late.length) return late.length > 1 ? `${late.length} bills are overdue.` : `${late[0]!.b.name} is overdue.`
+    if (money.sum) return hush ? `${money.un.length} bill${money.un.length > 1 ? 's are' : ' is'} due ${till}.` : `${usd(money.sum)} is due ${till}.`
+    return money.un.length ? `${money.un.length} bill${money.un.length > 1 ? 's are' : ' is'} due ${till}.` : money.rows.length ? `Every bill due ${till} is paid.` : `No bills are due ${till}.`
+  }
   function minutes(name: string, time: number) {
     const m = Math.max(1, Math.round((time - N) * 60))
     return `${name} at ${clock(time)}, in ${m} minute${m > 1 ? 's' : ''}.`
@@ -258,7 +266,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   }
 
   return {
-    T, N, rel, notes, timed, whole, gaps, slot, money, tasks, weather, wet, say: () => brief(say()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
+    T, N, rel, notes, goals, timed, whole, gaps, slot, money, tasks, weather, wet, say: () => brief(say()), sayMoney: () => brief(sayMoney()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
     rough: (s: string) => rough(W(s)),
     billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
     /** The occurrence of a repeating bill or event that an edit is about when none was picked: the next, or else the last. */

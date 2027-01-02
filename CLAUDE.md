@@ -10,8 +10,9 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 - The Google Calendar address and key go to the account only when someone ticks the box for it in Settings. It is off until then.
 - Google Calendar works without an account: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device, or on one when the box above is ticked. Reading only, by choice. Do not add calendar writing.
 - Outlook and other calendars come in as `.ics` files added by hand in Settings. `src/logic/ics.ts` reads them.
-- The look is Sunny's own redesign, not the prototype's: a month calendar with to-dos under it, and the picked day's schedule with the budget under that. The line across the top, the week list and the line to payday are gone.
+- The look is Sunny's own redesign, not the prototype's: two tabs. **Today** is a month calendar with notes under it, and the picked day's schedule with to-dos under that. **Budget** (`#budget`) has the bills, savings goals and cards. The line across the top, the week list and the line to payday are gone.
 - The brain dump, the sentence, Do next, notes and search stay as they were.
+- **Cards come from Plaid**, read only, and only for the one person named in `CARDS_OWNER`. `api/cards.ts` keeps nothing: it locks a bank's access token with `CARDS_KEY` and the board stores the locked text, which syncs. Balances and purchases stay on each device, never in Firestore or a backup. No paying, transfers or card numbers, not even the last four digits. Plaid's free plan has 10 connections for good, so test with `PLAID_ENV=sandbox`.
 - The time zone is a setting, and the device's own until one is picked. The spec's fixed New York zone is gone.
 - The homelab check is a Vercel function, `api/homelab.ts`, not Apps Script. The status page address is the `STATUS_PAGE` setting in Vercel and must not be committed.
 
@@ -23,6 +24,8 @@ Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a fe
 - `src/logic/` is pure and tested. `makeBoard` in `board.ts` works out everything the page says.
 - `src/store.ts` is the only place that writes storage. `src/sync.ts` fetches weather and the calendar.
 - `src/cloud.ts` keeps the board and the account in step, `src/logic/merge.ts` decides who wins, and only `src/firebase.ts` touches Firebase. `firestore.rules` is pasted into the console by hand: say so when it changes.
+- `src/cards.ts` talks to `api/cards.ts`, and `src/logic/spend.ts` adds it all up.
+- Raise `READS` in `cloud.ts` when a new kind of thing syncs, so updated devices read again what their old version passed over.
 - `npm run e2e:sync` checks rules and sync against the Firebase emulators. Run it after changing any of those.
 - `src/market/` has one file of market dates per year. The page warns in December when the next is missing.
 - `src/styles.css` minifying is off on purpose, see `vite.config.ts`.

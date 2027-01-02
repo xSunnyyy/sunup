@@ -33,6 +33,9 @@ export function useMedia(q: string) {
   const [m] = useState(() => matchMedia(q))
   return useSyncExternalStore((f) => { m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, () => m.matches)
 }
+export type Tab = 'today' | 'budget'
+/** Which page is showing. It is in the address, so Back and a reload keep it. */
+export const useTab = (): Tab => useSyncExternalStore((f) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, () => (location.hash === '#budget' ? 'budget' : 'today'))
 export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 /** Brings the schedule into view when a day was picked and it is off the screen. */
 export function scrollToDay() {

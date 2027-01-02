@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useApp } from '../app'
+import { useApp, type Tab } from '../app'
 import { fmt } from '../logic/dates'
 import { setMode, useStore } from '../store'
 import { Linked } from './Named'
 
-export function Header() {
+export function Header({ tab }: { tab: Tab }) {
   const { b, small, open, toggle, findTime } = useApp(), { mode } = useStore()
   const [skip, setSkip] = useState<string[]>([])
   const all = b.nexts(), x = all.find((i) => !skip.includes(i.key)) ?? all[0]
@@ -16,6 +16,7 @@ export function Header() {
     <header>
       <div className="top">
         <span><span id="date">{fmt(b.T, { weekday: small ? 'short' : 'long', month: 'long', day: 'numeric' })}</span> <span id="wx" className="q">{b.weather(b.T, true)}</span></span>
+        <nav className="tabs" aria-label="Pages"><a href="#today" aria-current={tab === 'today' ? 'page' : undefined}>Today</a><a href="#budget" aria-current={tab === 'budget' ? 'page' : undefined}>Budget</a></nav>
         <span className="tools">
           <button className="lk" onClick={() => open({ is: 'search' })}>Search</button>
           <button className="lk" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>{mode === 'dark' ? 'Day' : 'Night'}</button>
@@ -27,8 +28,8 @@ export function Header() {
           </button>
         </span>
       </div>
-      <h1 id="say">{b.say()}</h1>
-      {x && (
+      <h1 id="say">{tab === 'budget' ? b.sayMoney() : b.say()}</h1>
+      {x && tab === 'today' && (
         <div id="next">
           <p><span>Do next:</span> <b><Linked name={x.name} /></b><span>, {x.why}</span></p>
           <button className="fill" onClick={() => toggle(x.id, x.on)}>{x.ok}</button>

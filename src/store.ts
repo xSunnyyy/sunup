@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import { readBackup, readConn, readFile, readHide, readItem, readPrefs, writeBackup } from './logic/backup'
+import { readBackup, readBank, readConn, readFile, readHide, readItem, readPrefs, writeBackup } from './logic/backup'
 import { deviceZone, isZone, nowIn, plus, setZone } from './logic/dates'
 import { rezone } from './logic/google'
 import { readIcs } from './logic/ics'
 import type { Dirty } from './logic/merge'
+import type { Bank, Feed } from './logic/spend'
 import type { CalFile, Feeds, GCal, Item, Items, Prefs } from './logic/types'
 import { sample } from './sample'
 
@@ -30,8 +31,12 @@ export interface State { items: Items; gcal: GCal
   /** How the last calendar request went: fine, under way, key refused, or no answer. */
   link: '' | 'busy' | 'off' | 'slow'
   /** Whose board this is, once someone has signed in. `seen` is how far this device has read, `top` the latest
-   * change it has seen, `out` that they must sign in again. */
-  me: { uid: string; email: string; seen: number; top?: number; joined?: boolean; out?: boolean } | null
+   * change it has seen, `out` that they must sign in again, `v` which version read it. */
+  me: { uid: string; email: string; seen: number; top?: number; joined?: boolean; out?: boolean; v?: number } | null
+  /** The connected banks, by id. They sync. */
+  banks: Record<string, Bank>
+  /** What each bank last said. Stays on this device. */
+  cards: Record<string, Feed>
   /** What changed here and is not in the account yet. */
   dirty: Dirty
   /** The browser refused to save the last setting changed. */
@@ -51,6 +56,8 @@ const load = (): State => withCal({
   conn: local.get<State['conn']>('conn', null),
   link: '',
   me: local.get<State['me']>('cloud', null),
+  banks: local.get<State['banks']>('banks', {}),
+  cards: local.get<State['cards']>('cards', {}),
   dirty: local.get<Dirty>('dirty', {}),
   mode: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light',
 })
@@ -74,7 +81,7 @@ addEventListener('storage', (e) => { if (e.key?.startsWith('mb-') && e.key !== '
 
 export const get = () => state
 /** Changes settings or feeds, and saves everything but the passing state of the link. */
-export function patch(next: Partial<Pick<State, 'gcal' | 'files' | 'feeds' | 'prefs' | 'hide' | 'conn' | 'link'>>) {
+export function patch(next: Partial<Pick<State, 'gcal' | 'files' | 'feeds' | 'prefs' | 'hide' | 'conn' | 'link' | 'cards'>>) {
   if (next.prefs) mark('s_prefs')
   if (next.hide) mark('s_hide')
   if (next.conn !== undefined && (next.conn?.shared || state.conn?.shared)) mark('s_conn')
@@ -111,11 +118,11 @@ const fileOf = (key: string) => state.files.find((f) => 'f_' + encodeURIComponen
 /** One thing as text, for the account. Null when it is not here. */
 export function textOf(key: string): string | null {
   const { conn } = state
-  const v = key === 's_conn' ? conn?.shared && { url: conn.url, key: conn.key } : key === 's_prefs' ? state.prefs : key === 's_hide' ? state.hide : key.startsWith('f_') ? fileOf(key) : state.items[key.slice(2)]
+  const v = key === 's_conn' ? conn?.shared && { url: conn.url, key: conn.key } : key === 's_prefs' ? state.prefs : key === 's_hide' ? state.hide : key.startsWith('f_') ? fileOf(key) : key.startsWith('b_') ? state.banks[key.slice(2)] : state.items[key.slice(2)]
   return v ? JSON.stringify(v) : null
 }
 /** Saves part of the board without noting it as a change made here. */
-function keep<K extends 'items' | 'files' | 'prefs' | 'hide' | 'conn' | 'gcal'>(k: K, v: State[K]) {
+function keep<K extends 'items' | 'files' | 'prefs' | 'hide' | 'conn' | 'gcal' | 'banks'>(k: K, v: State[K]) {
   if (!local.set(k, v)) return false
   emit({ [k]: v } as Partial<State>)
   return true
@@ -123,26 +130,40 @@ function keep<K extends 'items' | 'files' | 'prefs' | 'hide' | 'conn' | 'gcal'>(
 /** Takes in what another device saved. What cannot be read is left as it is here. False when this browser refused to save. */
 export function absorb(things: { key: string; v: string | null }[]): boolean {
   const items = { ...state.items }, was = state.conn
-  let { files, prefs, hide, conn } = state
+  let { files, prefs, hide, conn, banks } = state
   for (const { key, v } of things) {
     let x: unknown
     try { x = v == null ? null : JSON.parse(v) } catch { continue }
     const id = key.slice(2)
     if (key.startsWith('i_') && id !== '__proto__') { const it = x ? readItem(x) : null; if (it) items[id] = it; else if (!x) delete items[id] }
     else if (key.startsWith('f_')) { const f = x ? readFile(x) : null; if (f || !x) files = [...files.filter((o) => o.id !== decodeURIComponent(id)), ...(f ? [f] : [])] }
+    else if (key.startsWith('b_') && id !== '__proto__') { const { [id]: _, ...rest } = banks, b = x ? readBank(x) : null; if (b || !x) banks = { ...rest, ...(b && { [id]: b }) } }
     else if (key === 's_prefs' && x) prefs = readPrefs(x)
     else if (key === 's_hide' && x) hide = readHide(x)
     else if (key === 's_conn') { const c = readConn(x); if (c) conn = { ...c, shared: true }; else if (!x && conn?.shared) conn = null }
   }
   if (!things.length) return true
-  const ok = keep('items', items) && (files === state.files || keep('files', files)) && (prefs === state.prefs || keep('prefs', prefs)) && (hide === state.hide || keep('hide', hide))
+  const ok = keep('items', items) && (files === state.files || keep('files', files)) && (prefs === state.prefs || keep('prefs', prefs)) && (hide === state.hide || keep('hide', hide)) && (banks === state.banks || keep('banks', banks))
     && (conn === state.conn || (keep('conn', conn) && (!!conn || keep('gcal', noCal))))
   if (conn !== was) emit({ link: '' })
   applyZone()
+  prune()
   return ok
 }
+/** A bank that is gone takes its purchases with it. */
+function prune() {
+  if (Object.keys(state.cards).some((id) => !state.banks[id])) patch({ cards: Object.fromEntries(Object.entries(state.cards).filter(([id]) => state.banks[id])) })
+}
+/** Adds or removes a bank, here and in the account. False when it could not be saved. */
+export function setBank(id: string, bank: Bank | null): boolean {
+  const { [id]: _, ...rest } = state.banks
+  if (!keep('banks', { ...rest, ...(bank && { [id]: bank }) })) return false
+  mark('b_' + id)
+  prune()
+  return true
+}
 /** Everything but day or night. */
-export const wipe = () => { for (const k of ['items', 'gcal', 'files', 'feeds', 'hide', 'prefs', 'conn', 'cloud', 'dirty', 'draft', 'backup', 'later', 'bills', 'paid', 'allnotes']) try { localStorage.removeItem('mb-' + k) } catch { /* It could not be saved either. */ } }
+export const wipe = () => { for (const k of ['items', 'gcal', 'files', 'feeds', 'hide', 'prefs', 'conn', 'cloud', 'dirty', 'draft', 'backup', 'later', 'bills', 'paid', 'allnotes', 'banks', 'cards']) try { localStorage.removeItem('mb-' + k) } catch { /* It could not be saved either. */ } }
 
 export const disconnect = () => patch({ conn: null, link: '', gcal: noCal })
 

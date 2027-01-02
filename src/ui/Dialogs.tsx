@@ -39,7 +39,7 @@ export const Close = ({ children = 'Close' }: { children?: string }) => {
 export const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) => <label className={wide ? 'w' : undefined}>{label}{children}</label>
 
 const REPEATS: [Repeat, string][] = [['', 'Never'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['days', 'Certain days'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['semimonthly', '15th and last day'], ['monthly', 'Every month'], ['yearly', 'Every year']]
-const NAME: Record<Kind, string> = { event: 'event', task: 'task', bill: 'bill', note: 'note', payday: 'payday' }
+const NAME: Record<Kind, string> = { event: 'event', task: 'task', bill: 'bill', note: 'note', payday: 'payday', goal: 'savings goal' }
 const hm = (h?: number | null) => { if (h == null) return ''; const m = Math.round(h * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60) }
 
 function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: number; on?: string }) {
@@ -50,8 +50,8 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
   const due = (k === 'bill' || k === 'event') && old?.repeat ? on : undefined
   const [days, setDays] = useState(old?.repeat === 'days' ? old.days ?? [] : null)
   const [ask, setAsk] = useState<Item | 'delete' | null>(null)
-  const v: Item = old ? { ...old, date: due ?? old.date, last: due && old.last ? plus(old.last, diff(due, old.date!)) : old.last } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
-  const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday'
+  const v: Item = old ? { ...old, date: due ?? old.date, last: due && old.last ? plus(old.last, diff(due, old.date!)) : old.last } : k === 'goal' ? { kind: k, name: '' } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
+  const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday' || k === 'goal', dated = k !== 'note' && k !== 'goal'
 
   function finish(x: Item | 'delete', all: boolean) {
     const args = [id!, old!, due!] as const, y = newId()
@@ -67,7 +67,7 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
     if (!name) return form.querySelector<HTMLElement>('[name=name]')!.focus()
     const { sample: _, ...kept } = old ?? { at: Date.now() }
     const x: Item = { ...kept, kind: (get('kind') as Kind | undefined) ?? k, name }
-    if (k !== 'note') {
+    if (dated) {
       const date = x.date = get('date')!
       x.repeat = get('repeat') as Repeat
       x.days = days ?? undefined
@@ -84,7 +84,9 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
       }
     }
     if (timed) { const t = get('time'); x.time = t ? +t.slice(0, 2) + +t.slice(3) / 60 : null; x.dur = +get('dur')! }
-    if (cash) { const a = parseFloat(get('amount')!.replace(/[$,\s]/g, '')); x.amount = isFinite(a) && a >= 0 ? a : null }
+    const sum = (n: string) => { const a = parseFloat(get(n)!.replace(/[$,\s]/g, '')); return isFinite(a) && a >= 0 ? a : null }
+    if (cash) x.amount = sum('amount')
+    if (k === 'goal') { x.saved = sum('saved') ?? 0; x.date = get('date') || undefined }
     if (k === 'bill') { x.auto = data.has('auto'); x.paid = x.paid ?? {} }
     if (k === 'payday') x.early = data.has('early')
     if (due) {
@@ -111,14 +113,15 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
       {k === 'note' && <Field label="Note" wide><textarea name="name" rows={6} defaultValue={v.name} /></Field>}
       {k !== 'note' && k !== 'payday' && <Field label="Name" wide><input name="name" defaultValue={v.name} autoComplete="off" /></Field>}
       {id && (k === 'task' || k === 'note') && <Field label="Kind" wide={k === 'note'}><select name="kind" defaultValue={k}><option value="task">To do</option><option value="note">Note</option></select></Field>}
-      {k !== 'note' && <Field label={k === 'bill' ? 'Due' : k === 'payday' ? 'Next payday' : 'Date'}><input type="date" name="date" defaultValue={v.date || b.T} required /></Field>}
+      {dated && <Field label={k === 'bill' ? 'Due' : k === 'payday' ? 'Next payday' : 'Date'}><input type="date" name="date" defaultValue={v.date || b.T} required /></Field>}
       {k === 'event' && v.last && <Field label="Last day"><input type="date" name="last" defaultValue={v.last} required /></Field>}
       {timed && <>
         <Field label="Starts, if any"><input type="time" name="time" defaultValue={hm(v.time)} /></Field>
         <Field label="Length"><select name="dur" defaultValue={dur}>{[...new Set([0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, dur])].sort((x, y) => x - y).map((x) => <option key={x} value={x}>{span(x)}</option>)}</select></Field>
       </>}
-      {cash && <Field label={k === 'bill' ? 'Amount' : 'Take-home pay'}><input name="amount" inputMode="decimal" placeholder="Optional" defaultValue={v.amount ?? ''} autoComplete="off" /></Field>}
-      {k !== 'note' && <Field label="Repeats"><select name="repeat" defaultValue={v.repeat || ''} onChange={(e) => setDays(e.target.value === 'days' ? old?.days ?? (v.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [D(e.target.form!.date.value || b.T).getUTCDay()]) : null)}>{REPEATS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select></Field>}
+      {cash && <Field label={k === 'bill' ? 'Amount' : k === 'goal' ? 'Goal' : 'Take-home pay'}><input name="amount" inputMode="decimal" placeholder={k === 'goal' ? '$' : 'Optional'} required={k === 'goal'} defaultValue={v.amount ?? ''} autoComplete="off" /></Field>}
+      {k === 'goal' && <><Field label="Saved so far"><input name="saved" inputMode="decimal" placeholder="$0" defaultValue={v.saved ?? ''} autoComplete="off" /></Field><Field label="By, if any" wide><input type="date" name="date" defaultValue={v.date} /></Field></>}
+      {dated && <Field label="Repeats"><select name="repeat" defaultValue={v.repeat || ''} onChange={(e) => setDays(e.target.value === 'days' ? old?.days ?? (v.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [D(e.target.form!.date.value || b.T).getUTCDay()]) : null)}>{REPEATS.map(([r, t]) => <option key={r} value={r}>{t}</option>)}</select></Field>}
       {days && <fieldset className="days w">
         <legend>On</legend>
         {[1, 2, 3, 4, 5, 6, 0].map((d) => <label key={d}><input type="checkbox" checked={days.includes(d)} onChange={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort())} />{DAYS[d]}</label>)}

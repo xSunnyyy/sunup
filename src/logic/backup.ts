@@ -1,7 +1,8 @@
 import { D, isZone, ymd } from './dates'
+import type { Bank } from './spend'
 import type { CalFile, Item, Items, Kind, Prefs, Repeat } from './types'
 
-const KINDS: Kind[] = ['event', 'task', 'bill', 'payday', 'note']
+const KINDS: Kind[] = ['event', 'task', 'bill', 'payday', 'note', 'goal']
 const REPEATS: Repeat[] = ['', 'daily', 'weekdays', 'days', 'weekly', 'biweekly', 'semimonthly', 'monthly', 'yearly']
 
 export interface Backup { items: Items; prefs: Prefs; hide: Record<string, true> }
@@ -19,14 +20,14 @@ const num = (x: unknown, min: number, max: number) => (typeof x === 'number' && 
 
 export function readItem(x: unknown): Item | null {
   const v = obj(x), kind = v.kind as Kind, date = day(v.date)
-  if (!KINDS.includes(kind) || typeof v.name !== 'string' || !v.name.trim() || (kind !== 'note' && !date)) return null
+  if (!KINDS.includes(kind) || typeof v.name !== 'string' || !v.name.trim() || (kind !== 'note' && kind !== 'goal' && !date)) return null
   const days = Array.isArray(v.days) ? [...new Set(v.days.filter((d) => Number.isInteger(num(d, 0, 6))))] : []
   const was = v.was ? obj(v.was) : null
   const it: Item = {
     kind, name: v.name, date, time: num(v.time, 0, 23.999), dur: num(v.dur, 0.01, 24 * 366),
     repeat: REPEATS.includes(v.repeat as Repeat) && (v.repeat !== 'days' || days.length) ? (v.repeat as Repeat) : undefined, dom: num(v.dom, 1, 31), days: v.repeat === 'days' && days.length ? days : undefined, anchor: day(v.anchor),
     was: was ? { time: num(was.time, 0, 23.999) ?? null, dur: num(was.dur, 0.01, 24 * 366) ?? null } : undefined,
-    done: day(v.done), last: day(v.last), amount: num(v.amount, 0, 1e9), auto: v.auto === true || undefined, early: v.early === true || undefined,
+    done: day(v.done), last: day(v.last), amount: num(v.amount, 0, 1e9), saved: num(v.saved, 0, 1e9), auto: v.auto === true || undefined, early: v.early === true || undefined,
     paid: v.paid ? Object.fromEntries(Object.entries(obj(v.paid)).filter((e): e is [string, string] => !!day(e[0]) && !!day(e[1]))) : undefined,
     skip: Array.isArray(v.skip) ? v.skip.filter((d) => day(d)) : undefined, until: day(v.until), at: num(v.at, 0, 1e15),
   }
@@ -42,7 +43,7 @@ export function readBackup(text: string): Backup & { skipped: number } {
 }
 export function readPrefs(x: unknown): Prefs {
   const p = obj(x), place = obj(p.place), lat = num(place.lat, -90, 90), lon = num(place.lon, -180, 180)
-  return { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }) }
+  return { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }), ...(num(p.limit, 1, 1e9) && { limit: p.limit as number }) }
 }
 export const readHide = (x: unknown): Record<string, true> => Object.fromEntries(Object.entries(obj(x)).filter((e) => e[1] === true).map(([k]) => [k, true]))
 export const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
@@ -50,6 +51,11 @@ export const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
 export function readConn(x: unknown): { url: string; key: string } | null {
   const { url, key } = obj(x)
   return typeof url === 'string' && SCRIPT.test(url) && typeof key === 'string' && key ? { url, key } : null
+}
+/** A connected bank as another device saved it. */
+export function readBank(x: unknown): Bank | null {
+  const { name, sealed } = obj(x)
+  return typeof name === 'string' && typeof sealed === 'string' && sealed ? { name, sealed } : null
 }
 /** A calendar file as another device saved it. */
 export function readFile(x: unknown): CalFile | null {

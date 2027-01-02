@@ -131,6 +131,48 @@ details{margin-top:6px}summary{cursor:pointer;font-weight:650;min-height:44px;di
 @media(max-width:1099px){main{grid-template-columns:1fr 1fr;gap:34px 32px;padding-top:22px}#due,#money details ul{grid-template-columns:1fr}#day,#money{padding:14px 20px 18px}#month{padding-top:14px}#day .nav .lk{order:2}}
 @media(max-width:759px){main{grid-template-columns:minmax(0,1fr)}#month{padding-top:0}#day,#money{padding:12px 18px 16px}}
 
+/* The two pages */
+.top:has(.tabs)+h1{margin-top:14px}.tabs{display:flex;gap:4px;margin:0 auto 0 18px;padding:4px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--coffee)}
+.tabs a{display:grid;place-items:center;min-height:38px;padding:0 18px;border-radius:8px;color:inherit;text-decoration:none;font-weight:550;position:relative}.tabs a::after{content:"";position:absolute;inset:-4px 0}
+.tabs a[aria-current]{background:var(--brass);color:var(--black);font-weight:650}.tabs a:not([aria-current]):hover{text-decoration:underline;text-underline-offset:4px}
+
+/* The budget page: panes on a grid of twelve */
+#tab-budget{grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:stretch}
+.pane,#tab-budget #money{background:var(--raised);border-radius:20px;padding:14px 22px 20px;grid-column:span 4;display:flex;flex-direction:column;gap:10px}
+#tab-budget #money{gap:0}#tab-budget:not(.full) :is(#money,#cards){grid-column:span 7}.full :is(#due,#money details ul){grid-template-columns:1fr}
+.stack{grid-column:span 4;display:flex;flex-direction:column;gap:20px}#tab-budget:not(.full) .stack{grid-column:span 5}.stack.wide{grid-column:span 8}.stack>:last-child{flex:1}#recent{grid-column:1/-1}.pane>[role=status]:empty{display:none}
+#pulse ul{display:grid;grid-template-columns:repeat(3,auto);gap:10px 24px}#pulse .fact{display:block;border:0;min-height:0}#pulse .fact>b{display:block;font-size:20px;font-weight:650}
+.pane :is(.act,.acts){margin-top:auto}.pane .acts{font-size:15px}
+.inset{background:var(--ground);border-radius:12px;padding:14px 16px}
+.dark{--ink:var(--pale);--quiet:var(--brass);--gone:var(--pale);--bill:#A5684C;--left:var(--jet);color:var(--ink);background:linear-gradient(125deg,var(--black) 30%,var(--coffee) 130%);border-radius:12px;padding:18px 20px}
+[data-mode=dark] .dark{box-shadow:inset 0 0 0 1px var(--coffee)}
+.hero{margin-top:4px}.hero .q{margin-top:10px;font-size:15px}.hero .tot b{font-size:42px}
+.pane .tot b{font-size:31px}
+.fact,.buy{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:54px;font-weight:550}.fact+.fact,.buy+.buy{border-top:1px solid var(--hair)}
+:is(.fact,.buy) small{display:block;font-size:15px;font-weight:400;color:var(--quiet);overflow-wrap:anywhere}.fact>b,.buy>b{flex:none}
+.buy{padding:6px 0}.buy>span:first-child{flex:1;overflow-wrap:anywhere}.buy>.q{flex:0 0 84px;font-size:15px;font-weight:400}.buy>b{min-width:84px;text-align:right}
+/* Stripes set what has been spent or saved apart from what has not, whatever the color. */
+.bars i,.track i,.steps .on{background:repeating-linear-gradient(135deg,var(--main) 0 5px,color-mix(in srgb,var(--main) 72%,var(--raised)) 5px 9px)}
+.bars{display:flex;gap:6px;flex:1}.bars button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;color:var(--quiet);border-radius:8px;padding:6px 0}
+.bars span{flex:1;min-height:130px;width:22px;display:flex;align-items:end}.bars i{width:100%;border-radius:8px;opacity:.45}.bars [aria-pressed=true]{color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 2px var(--main)}.bars :is([aria-pressed=true],button:hover) i{opacity:1}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--ground);border-radius:12px;padding:4px}.seg button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:8px;text-align:center;font-size:15px;font-weight:550}.seg [aria-pressed=true]{background:var(--ink);color:var(--raised);font-weight:650}
+.ring{display:flex;align-items:center;gap:18px}.ring svg{flex:none;width:104px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:7;stroke:var(--c)}
+#tab-budget{--0:var(--coffee);--1:var(--brass);--2:var(--black);--3:#A9683F;--4:#DDBDA6;--5:#9A7763}[data-mode=dark] #tab-budget{--0:var(--brass);--1:var(--coffee);--2:var(--pale);--3:#A5684C;--4:#9A7763;--5:#5C4338}
+.c0{--c:var(--0)}.c1{--c:var(--1)}.c2{--c:var(--2)}.c3{--c:var(--3)}.c4{--c:var(--4)}.c5{--c:var(--5)}
+.cat{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border-radius:8px;padding:0 6px}.cat i{flex:none;width:12px;height:12px;border-radius:4px;background:var(--c)}.cat span{flex:1}.cat small{width:38px;text-align:right;font-size:15px;color:var(--quiet)}
+.cat[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--main)}button.cat:hover span{text-decoration:underline;text-underline-offset:4px}
+#goals ul{display:grid;gap:10px}.goal{display:grid;gap:4px;width:100%}.two{display:flex;justify-content:space-between;gap:12px}.two>:first-child{overflow-wrap:anywhere}.two>:last-child{flex:none}.two.q{font-size:15px}.goal:hover b:first-child{text-decoration:underline;text-underline-offset:4px}
+.track{display:block;height:12px;margin-top:6px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--quiet)}.track i{display:block;height:100%}
+.face{display:grid;gap:2px;min-height:170px;align-content:space-between;border-radius:20px;--main:var(--brass);--raised:var(--black)}.face>span:first-child{font-size:15px;color:var(--quiet)}.face>b{font-size:17px}
+.picks button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:0 12px;border-radius:8px}.picks [aria-pressed=true]{background:var(--ground);box-shadow:inset 0 0 0 2px var(--main)}
+.note{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+.sift{display:flex;flex-wrap:wrap;gap:10px}.sift>*{flex:1 1 150px}:is(.sift,#limit) :is(input,select){width:100%;min-height:46px;border:2px solid var(--quiet);border-radius:12px;padding:6px 12px;background:var(--raised)}
+#limit form,#limit label{display:grid;gap:10px}#limit label{font-weight:550}
+.steps{display:grid;grid-template-columns:repeat(20,1fr);gap:4px}.steps i{height:22px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--hair)}.steps .on{box-shadow:none}
+@media(max-width:1099px){.top{flex-wrap:wrap}.tabs{order:1;flex:1 0 100%;margin:0}.tabs a{flex:1}
+#tab-budget,.stack{gap:16px}#tab-budget>:is(.pane,.stack:not(.wide)),#tab-budget:not(.full) #cards{grid-column:span 6}#tab-budget>:is(#money,.wide,#recent){grid-column:1/-1!important}.full #cats{grid-row:span 1}.full #cards{grid-column:1/-1!important}}
+@media(max-width:759px){.seg button{padding:0 6px}#tab-budget>*{grid-column:1/-1!important}.pane,#tab-budget #money{padding:12px 18px 16px}.hero .tot b{font-size:34px}#pulse ul{grid-template-columns:1fr}#pulse .fact{display:flex;border-top:1px solid var(--hair);padding-top:8px}#pulse .fact:first-child{border:0}#pulse .fact>b{font-size:17px}.buy>.q{flex-basis:62px}.buy>b{min-width:72px}}
+
 /* Dialogs and toast */
 dialog{border:0;border-radius:20px;padding:24px;width:min(460px,calc(100vw - 20px));max-height:90dvh;scroll-padding-top:80px;background:var(--raised);color:var(--ink)}
 dialog::backdrop{background:color-mix(in srgb,var(--black) 80%,transparent)}

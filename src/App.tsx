@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Ctx, useMedia, type App as AppCtx, type Dlg } from './app'
+import { Ctx, useMedia, useTab, type App as AppCtx, type Dlg } from './app'
 import { attach } from './cloud'
 import { makeBoard } from './logic/board'
 import { clock, nowIn, rel } from './logic/dates'
@@ -10,7 +10,7 @@ import { Day } from './ui/Day'
 import { Dialogs } from './ui/Dialogs'
 import { Dump } from './ui/Dump'
 import { Header } from './ui/Header'
-import { Money } from './ui/Money'
+import { Budget } from './ui/Budget'
 import { Month } from './ui/Month'
 import { Notes } from './ui/Notes'
 import { Status } from './ui/Status'
@@ -84,6 +84,8 @@ export function App() {
     },
   }
 
+  const tab = useTab(), first = useRef(true)
+  useEffect(() => { if (first.current) first.current = false; else scrollTo(0, 0) }, [tab])
   const dlgOpen = !!dlg
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -97,15 +99,15 @@ export function App() {
 
   return (
     <Ctx value={app}>
-      <Header />
+      <Header tab={tab} />
       <Dump />
       <Status />
-      <main>
-        {phone ? <><Month /><Day /><Todo /><Money /><Notes /></> : <>
-          <div><Month /><Todo /><Notes /></div>
-          <div><Day /><Money /></div>
+      {tab === 'budget' ? <Budget /> : <main>
+        {phone ? <><Month /><Day /><Todo /><Notes /></> : <>
+          <div><Month /><Notes /></div>
+          <div><Day /><Todo /></div>
         </>}
-      </main>
+      </main>}
       <Dialogs dlg={dlg} />
       <div role="status">
         {note && <div id="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { const u = note.undo!; setNote(null); u() }}>Undo</button>}</div>}

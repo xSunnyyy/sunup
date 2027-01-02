@@ -16,6 +16,8 @@ export const wake = () => (link ??= import('./firebase').then((m) => {
 }).catch((e: unknown) => { link = null; throw e }))
 
 const TOO_BIG = 900_000
+/** Raise this when there is a new kind of thing to sync. 2 added goals and banks. */
+const READS = 2
 
 /** Listens when the person signed in is the one this device's board belongs to. Safe to call at any time. */
 export async function attach() {
@@ -26,7 +28,8 @@ export async function attach() {
   if (user?.uid !== me.uid) { stop?.(); stop = null; ready = false; if (!me.out) setMe({ ...me, out: true }); return }
   if (me.out) setMe({ ...me, out: undefined })
   // A minute back, in case two changes landed out of order. Taking one twice does no harm.
-  stop ??= l.listen(me.uid, me.seen - 60e3, got, () => { stop = null; ready = false })
+  // Everything again after an update that can read more than the last: what the old version passed over is still there.
+  stop ??= l.listen(me.uid, me.v === READS ? me.seen - 60e3 : 0, got, () => { stop = null; ready = false })
   void send()
 }
 
@@ -48,7 +51,7 @@ function got(remote: Remote[], upTo: number) {
   const left = dirty()
   for (const r of won) if (left[r.key] === waiting[r.key]) delete left[r.key]
   setDirty(left)
-  setMe({ ...get().me!, joined: true, seen: Math.max(me.seen, upTo), top: Math.max(me.top ?? 0, ...remote.map((r) => r.t)) })
+  setMe({ ...get().me!, joined: true, v: READS, seen: Math.max(me.seen, upTo), top: Math.max(me.top ?? 0, ...remote.map((r) => r.t)) })
   ready = true
   void send()
 }
@@ -86,6 +89,9 @@ export const waiting = (d: Record<string, number>) => {
   const rest = Object.entries(d).filter(([k]) => !big.includes(k))
   return { count: rest.length, since: rest.length ? Math.min(...rest.map(([, t]) => t)) : 0, big: big.map((k) => decodeURIComponent(k.slice(2)).replace(/^file:/, '')) }
 }
+
+/** Proof of who is signed in, for this site's own server. Null when nobody is. */
+export const pass = async () => (await wake().catch(() => null))?.pass() ?? null
 
 /** Says why when it did not work. Nothing when they closed the window themselves. */
 export async function signIn(): Promise<string> {

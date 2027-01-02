@@ -24,6 +24,8 @@ export function sample(T: string): { items: Items; gcal: GCal; feeds: Feeds } {
   add({ kind: 'payday', name: 'Payday', date: plus(T, 7), repeat: 'biweekly', anchor: plus(T, -7), amount: 2400 })
   add({ kind: 'note', name: 'The hallway needs a motion light' })
   add({ kind: 'note', name: 'Idea: use the old iPad as a desk display for this page' })
+  add({ kind: 'goal', name: 'Emergency fund', amount: 5000, saved: 1850 })
+  add({ kind: 'goal', name: 'New bike', amount: 800, saved: 620 })
   return {
     items,
     gcal: {

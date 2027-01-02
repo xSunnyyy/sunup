@@ -194,3 +194,70 @@ test('bills paid on either device stay paid when their boards are joined', async
   const paid = (p: Page) => p.evaluate(() => Object.values(JSON.parse(localStorage['mb-items']) as Record<string, { paid: object }>).map((v) => Object.keys(v.paid).sort()))
   for (const p of [a, b]) await expect.poll(() => paid(p)).toEqual([['2030-01-10', '2030-02-10']])
 })
+
+/** Stands in for this site's own server and for Plaid's window. */
+async function fakeCards(p: Page, owner: boolean, asked: string[]) {
+  await p.route('**/api/cards', async (r) => {
+    const q = JSON.parse(r.request().postData()!) as { do: string; sealed?: string; public_token?: string }
+    expect(r.request().headers().authorization).toMatch(/^Bearer .+\..+\./)
+    asked.push([q.do, q.sealed ?? q.public_token].filter(Boolean).join(' '))
+    if (!owner) return r.fulfill({ status: 403, json: { error: 'not yours' } })
+    return r.fulfill({ json: { hi: { ok: true }, link: { token: 'L' }, add: { id: 'bank1', sealed: 'shut' }, remove: { ok: true }, read: {
+      cards: [{ id: 'c', name: 'Everyday', owed: 12.5, limit: 100, free: 87.5, due: null, least: null, bill: null, late: false }],
+      tx: [{ id: 't', card: 'c', name: 'Corner Market', on: '2026-01-01', amount: 12.5, cat: 'FOOD_AND_DRINK' }],
+    } }[q.do] })
+  })
+  await p.route('https://cdn.plaid.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.Plaid = { create: (o) => ({ open: () => setTimeout(() => o.onSuccess("pub", { institution: { name: "First Bank" } })), destroy() {} }) }' }))
+}
+const budget = (p: Page) => p.getByRole('link', { name: 'Budget' }).click()
+
+test('a card connected on one device shows on the other, and leaves both', async ({ browser }) => {
+  const email = who() + '@example.com', a = await device(browser), b = await device(browser), asked: string[] = []
+  for (const p of [a, b]) { await fakeCards(p, true, asked); await signIn(p, email); await saved(p); await shut(p); await budget(p) }
+  await a.getByRole('button', { name: 'Connect a card' }).click()
+  for (const p of [a, b]) {
+    await expect(p.locator('#cards')).toContainText('$12.50')
+    await expect(p.locator('#recent')).toContainText('Corner Market')
+  }
+  expect(asked).toContain('add pub')
+  expect(asked.filter((x) => x === 'read shut')).toHaveLength(2)
+  // Purchases stay out of the account.
+  const uid = await a.evaluate(() => (JSON.parse(localStorage['mb-cloud']) as { uid: string }).uid)
+  const online = await (await fetch(`${DOCS}/users/${uid}/board`, { headers: auth(uid) })).text()
+  expect(online).toContain('b_bank1')
+  expect(online).not.toContain('Corner Market')
+  await b.getByRole('button', { name: 'Disconnect First Bank' }).click()
+  await b.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  for (const p of [a, b]) {
+    await expect(p.getByRole('button', { name: 'Connect a card' })).toBeVisible()
+    expect(await p.evaluate(() => localStorage['mb-cards'] as string)).toBe('{}')
+  }
+  expect(asked).toContain('remove shut')
+})
+
+test('nobody but the owner is offered cards', async ({ browser }) => {
+  const a = await device(browser), asked: string[] = []
+  await fakeCards(a, false, asked)
+  await signIn(a, who() + '@example.com'); await saved(a); await shut(a); await budget(a)
+  await expect.poll(() => asked).toEqual(['hi'])
+  await expect(a.locator('#goals')).toBeVisible()
+  await expect(a.locator('#cards')).toHaveCount(0)
+})
+
+test('a device updated later still gets what its old version passed over', async ({ browser }) => {
+  const email = who() + '@example.com', a = await device(browser, { g: { kind: 'goal', name: 'New desk', amount: 400, saved: 100 } }), b = await device(browser)
+  await signIn(a, email); await saved(a); await shut(a)
+  await signIn(b, email); await saved(b); await shut(b); await budget(b)
+  await expect(b.locator('#goals')).toContainText('New desk')
+  // As the version before goals would have left it: read up to now, and nothing to show for it.
+  await b.addInitScript(() => {
+    if (sessionStorage.was) return
+    sessionStorage.was = 1
+    const me = JSON.parse(localStorage['mb-cloud']) as { v?: number; seen: number }
+    delete me.v
+    localStorage['mb-cloud'] = JSON.stringify({ ...me, seen: me.seen + 3600e3 })
+    localStorage['mb-items'] = '{}'
+  })
+  await b.reload()
+  await expect(b.locator('#goals')).toContainText('New desk')
+})

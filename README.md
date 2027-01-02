@@ -1,10 +1,10 @@
 # Sunup
 
-A private morning page. It shows a month calendar, the schedule for the day you pick, to-dos, notes, and which bills are due and which are not. Type anything into the box, like "dinner at 8pm, need to get groceries", and each part goes where it belongs.
+A private morning page. It shows a month calendar, the schedule for the day you pick, to-dos, and notes, with a second page for bills, savings goals and card spending. Type anything into the box, like "dinner at 8pm, need to get groceries", and each part goes where it belongs.
 
 ![The board with example data](docs/board.png)
 
-What you type stays in your browser. Add a free Firebase project and you can sign in with Google, so the board saves online and shows on all your devices. Google Calendar, Outlook files, weather and a homelab check are optional too, and each works without the others.
+What you type stays in your browser. Add a free Firebase project and you can sign in with Google, so the board saves online and shows on all your devices. Google Calendar, Outlook files, weather, a homelab check and credit cards are optional too, and each works without the others.
 
 ## What you need
 
@@ -176,9 +176,44 @@ The Google Calendar script's address and key stay on the device where you typed 
 
 **To delete someone's online board,** delete their document under `users` in Firestore, and their account under Authentication.
 
+## 7. Credit cards (optional)
+
+The **Budget** page can show card balances, purchases and where the money goes. It uses [Plaid](https://plaid.com), a company that reads bank accounts for apps. It can only read: nothing here can pay or move money. It works for one person, the owner, and needs part 6 first.
+
+Plaid's free plan allows 10 connections in all. One bank login is one connection, whatever the number of cards, and disconnecting does not give it back. So try it with pretend cards first.
+
+### Try it with pretend cards
+
+1. Make an account at [dashboard.plaid.com](https://dashboard.plaid.com). Open **Developers**, **Keys**. Copy the `client_id` and the **Sandbox** secret.
+2. In Vercel, open the project, then **Settings**, **Environment Variables**. Add these five:
+
+| Key | Value |
+|---|---|
+| `PLAID_CLIENT_ID` | The `client_id` |
+| `PLAID_SECRET` | The Sandbox secret. Mark it as sensitive. |
+| `PLAID_ENV` | `sandbox` |
+| `CARDS_OWNER` | The Google address you sign in to the board with |
+| `CARDS_KEY` | A long password you make up, 24 characters or more. Mark it as sensitive and keep a copy in a password manager. |
+
+3. Open **Deployments**, press the menu next to the newest one, and choose **Redeploy**. Refresh the board twice.
+4. On a computer, open **Budget** and press **Connect a card**. Pick a bank that shows a name and password form, and sign in as `user_good` with the password `pass_good`. Pretend cards appear within a few minutes.
+5. Press **Disconnect**.
+
+### Use your own cards
+
+6. In Plaid, ask for access to real data if the dashboard says you need it. Some banks ask for a few more forms there.
+7. In Vercel, put the **Production** secret in `PLAID_SECRET`, change `PLAID_ENV` to `production`, and redeploy.
+8. Press **Connect a card** once for each bank. Do it on a computer. Your other devices show the cards by themselves.
+
+Banks differ. Some do not share the payment date or pending purchases, and some send only the last 90 days at first. Some ask you to sign in again after a few months or a year, and the board says so when they do.
+
+**Do not change `CARDS_KEY`.** The saved connections open only with it, so a new one means connecting again, which uses up connections.
+
 ## Backup
 
 Without an account, your to-dos, bills and notes are in one browser, and clearing its data deletes them. In Settings, press **Save a backup** now and then. It is worth doing with an account too, because something you delete is deleted on every device.
+
+Connected cards are not in the file.
 
 **Restore from a file** adds the file to what is already there, so it also copies one device to another. The file leaves out the calendar key and any calendar files.
 
@@ -191,6 +226,9 @@ Without an account, your to-dos, bills and notes are in one browser, and clearin
 | Google Calendar events | From Google straight to your browser |
 | Calendar files you add | Your browser, and your Firebase project if you sign in |
 | Your town's position | Sent to [Open-Meteo](https://open-meteo.com/) to get the forecast |
+| Access to your cards | Your browser and your Firebase project, locked so that only your Vercel server can use it |
+| Card balances and purchases | From Plaid, through your Vercel server, to your browser. Plaid keeps its own copy |
+| The Plaid secret and `CARDS_KEY` | Your Vercel settings |
 | The status page's address | Your Vercel settings |
 
 There are no analytics. Do not type account numbers, card numbers or passwords into the board.

@@ -23,6 +23,7 @@ export function connect(config: Record<string, string>) {
       const { user } = test ? await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: test, email: test, email_verified: true }))) : await signInWithPopup(auth, ask)
       return { uid: user.uid, email: user.email ?? '' }
     },
+    pass: async () => { await auth.authStateReady(); return auth.currentUser?.getIdToken() ?? null },
     signOut: () => signOut(auth),
     /** What arrived after `since`, then each change as it comes. Only what the server has said counts, never a guess from the cache. */
     listen: (uid: string, since: number, got: (r: Remote[], upTo: number) => void, failed: () => void) =>

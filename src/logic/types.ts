@@ -1,11 +1,11 @@
-export type Kind = 'event' | 'task' | 'bill' | 'payday' | 'note'
+export type Kind = 'event' | 'task' | 'bill' | 'payday' | 'note' | 'goal'
 export type Repeat = '' | 'daily' | 'weekdays' | 'days' | 'weekly' | 'biweekly' | 'semimonthly' | 'monthly' | 'yearly'
 
 /** Field names are the prototype's, so its data imports unchanged. */
 export interface Item {
   kind: Kind
   name: string
-  /** Local YYYY-MM-DD. Never a timestamp. Notes have none. */
+  /** Local YYYY-MM-DD. Never a timestamp. Notes have none, and a goal need not. */
   date?: string
   /** Hours as a decimal: 14.25 is 2:15 pm. */
   time?: number | null
@@ -21,7 +21,10 @@ export interface Item {
   done?: string | null
   /** To-do: the day it was last checked off. Event: the final day of a multi-day event. */
   last?: string | null
+  /** A bill's or paycheck's, or what a goal is for. */
   amount?: number | null
+  /** Goal: what has been put aside. */
+  saved?: number
   auto?: boolean
   /** Due date -> the day it was marked paid. */
   paid?: Record<string, string>
@@ -59,8 +62,8 @@ export interface CalFile { id: string; name: string; on: string; zone: string; e
 
 export interface WeatherDay { hi: number; lo: number; p: number; gust: number; type?: string; heavy?: boolean }
 export interface Place { name: string; lat: number; lon: number }
-/** `hush` hides amounts. No `zone` means the device's own. */
-export interface Prefs { place?: Place; hush?: boolean; zone?: string }
+/** `hush` hides amounts. `limit` is the most to spend on cards in a month. No `zone` means the device's own. */
+export interface Prefs { place?: Place; hush?: boolean; zone?: string; limit?: number }
 export interface Feeds {
   /** `hours` holds each hour's chance of rain and its weather code. */
   weather?: { at?: number; zone?: string; days: Record<string, WeatherDay>; hours?: Record<string, { p: number[]; c: number[] }> }

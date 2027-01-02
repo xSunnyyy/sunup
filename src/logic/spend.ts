@@ -1,0 +1,49 @@
+// What the cards say, added up. Plaid counts money spent as positive, and a refund as negative.
+import { D, diff, pad, plus } from './dates'
+
+export interface Card { id: string; name: string; owed: number; limit: number | null; free: number | null; due: string | null; least: number | null; bill: number | null; late: boolean }
+export interface Tx { id: string; card: string; name: string; on: string; amount: number; cat: string; wait?: boolean }
+/** One bank's answer, kept on this device only. `bad` says why the last try failed. */
+export interface Feed { at: number; cards: Card[]; tx: Tx[]; bad?: 'again' | 'wait' | 'key' | 'slow' }
+/** A connected bank. `sealed` is its access token, which only the server can open. */
+export interface Bank { name: string; sealed: string }
+
+const NAMES: Record<string, string> = {
+  FOOD_AND_DRINK: 'Food and drink', GENERAL_MERCHANDISE: 'Shopping', GENERAL_SERVICES: 'Services', GOVERNMENT_AND_NON_PROFIT: 'Government and giving', HOME_IMPROVEMENT: 'Home',
+  PERSONAL_CARE: 'Personal care', RENT_AND_UTILITIES: 'Rent and utilities', TRANSPORTATION: 'Getting around', BANK_FEES: 'Fees and interest', LOAN_PAYMENTS: 'Card payment', '': 'Other', OTHER: 'Other',
+}
+export const catName = (c: string) => NAMES[c] ?? c[0] + c.slice(1).toLowerCase().replace(/_/g, ' ')
+/** Paying the card, or moving money, is not spending. */
+export const spent = (t: Tx) => !/^(LOAN_PAYMENTS|LOAN_DISBURSEMENTS|TRANSFER_|INCOME)/.test(t.cat)
+const cents = (n: number) => Math.round(n * 100) / 100
+
+export type Span = 'pay' | 'month' | 'year'
+
+/** `payStart` is the last payday, when one is set. */
+export function spend(feeds: Feed[], T: string, payStart: string | null) {
+  const cards = feeds.flatMap((f) => f.cards), tx = feeds.flatMap((f) => f.tx).sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0)), real = tx.filter(spent)
+  const sum = (from: string, to: string) => cents(real.reduce((n, t) => (t.on >= from && t.on <= to ? n + t.amount : n), 0))
+  const month = (back: number) => { const d = D(T.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() - back); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }
+  const first = month(0) + '-01', last = plus(first, -1), before = month(1)
+  // As far into last month as this one has come, so that a month just begun is not set against a whole one.
+  const then = [before + T.slice(7), last].sort()[0]!
+  const now = sum(first, T), was = sum(before + '-01', then)
+  const oldest = tx.at(-1)?.on ?? T
+  const starts: Record<Span, string> = { pay: payStart ?? plus(T, -14), month: first, year: plus(T, -364) }
+  /** Biggest first. What came back as refunds alone is left out. */
+  function cats(span: Span) {
+    const by = new Map<string, number>()
+    for (const t of real) if (t.on >= starts[span] && t.on <= T) by.set(t.cat, (by.get(t.cat) ?? 0) + t.amount)
+    const rows = [...by].map(([cat, n]) => ({ cat, sum: cents(n) })).filter((c) => c.sum > 0).sort((a, b) => b.sum - a.sum), total = rows.reduce((n, c) => n + c.sum, 0)
+    return rows.map((c) => ({ ...c, part: c.sum / total }))
+  }
+  const end = plus(month(-1) + '-01', -1)
+  return {
+    cards, tx, owed: cents(cards.reduce((n, c) => n + c.owed, 0)), month: now, pay: sum(starts.pay, T), change: was > 0 && oldest <= before + '-01' ? Math.round((now / was - 1) * 100) : null,
+    top: real.filter((t) => t.on >= first).sort((a, b) => b.amount - a.amount)[0], cats, sum,
+    /** Oldest first. None from before the bank's records begin. */
+    months: [7, 6, 5, 4, 3, 2, 1, 0].map(month).filter((m) => m >= oldest.slice(0, 7)).map((m) => ({ m, sum: sum(m + '-01', m + '-31') })),
+    /** Days to the end of the month, today counted. */
+    daysLeft: diff(end, T) + 1,
+  }
+}
