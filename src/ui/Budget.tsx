@@ -21,7 +21,7 @@ const Row = ({ name, sub, children }: { name: ReactNode; sub?: ReactNode; childr
 
 export function Budget() {
   const { b } = useApp(), { cards, banks, prefs } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState(''), [since, setSince] = useState<Span | ''>(''), [buys, setBuys] = useState(false)
-  const sums = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), s = { ...sums, T: b.T, cards: inOrder(sums.cards, prefs.accounts) }, full = s.cards.length > 0
+  const sums = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), s = { ...sums, T: b.T, cards: inOrder(sums.cards, prefs.accounts).map((c) => ({ ...c, name: prefs.names?.[c.id] ?? c.name })) }, full = s.cards.length > 0
   return (
     <main id="tab-budget" className={full ? 'full' : undefined}>
       <div className="stack"><Money s={s} />{full && <Limit s={s} />}<Goals /></div>
@@ -127,7 +127,7 @@ function Goals() {
 
 function Cards({ s, mine }: { s: Sums; mine: boolean }) {
   const { b: { usd, rel, hush, T }, toast, commit } = useApp(), { cards, banks, items, prefs } = useStore(), touch = useMedia('(pointer:coarse)')
-  const [pick, setPick] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(''), [sure, setSure] = useState(false), [sort, setSort] = useState(false), list = useRef<HTMLUListElement>(null)
+  const [pick, setPick] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(''), [sure, setSure] = useState(false), [sort, setSort] = useState(false), [naming, setNaming] = useState(false), list = useRef<HTMLUListElement>(null)
   function move(i: number, by: number) {
     const ids = s.cards.map((c) => c.id), [id] = ids.splice(i, 1)
     ids.splice(i + by, 0, id!)
@@ -136,11 +136,18 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
     const at = list.current?.children[i + by]?.querySelectorAll('button')
     ;[...(at ?? [])].sort((a) => (a.dataset.by === String(by) ? -1 : 1)).find((x) => !x.disabled)?.focus()
   }
-  const card = s.cards.find((c) => c.id === pick) ?? s.cards[0], bankOf = (c: Card) => Object.keys(cards).find((id) => cards[id]!.cards.includes(c))
+  const card = s.cards.find((c) => c.id === pick) ?? s.cards[0], bankOf = (c: Card) => Object.keys(cards).find((id) => cards[id]!.cards.some((x) => x.id === c.id))
   const bank = card && bankOf(card), name = bank ? banks[bank]?.name : '', at = Math.max(0, ...Object.values(cards).map((f) => f.at)), t = at ? when(at) : null
   const run = async (f: () => Promise<string>) => { setBusy(true); setBad(''); setBad(await f()); setBusy(false) }
   const troubled = Object.entries(banks).map(([id, k]) => ({ id, name: k.name, bad: cards[id]?.bad, new: !cards[id] })).filter((k) => k.bad || k.new)
-  const billed = card && Object.values(items).some((v) => v.kind === 'bill' && v.name === card.name && (v.repeat || v.date === card.due))
+  const given = card && Object.values(cards).flatMap((f) => f.cards).find((c) => c.id === card.id)?.name
+  function rename(text: string) {
+    const name = text.trim(), { [card!.id]: _, ...rest } = prefs.names ?? {}
+    patch({ prefs: { ...prefs, names: name && name !== given ? { ...rest, [card!.id]: name } : rest } })
+    setNaming(false)
+  }
+  // A bill added before the account was renamed still counts.
+  const billed = card && Object.values(items).some((v) => v.kind === 'bill' && (v.name === card.name || v.name === given) && (v.repeat || v.date === card.due))
   return (
     <Pane id="cards" label="Your accounts" title={<>Your accounts {s.cards.length > 0 && <span className="q">({s.cards.length})</span>}</>} aside={mine && !touch && Object.keys(banks).length > 0 && <button className="plus" aria-label="Connect another bank" title="Connect another bank" disabled={busy} onClick={() => void run(() => connectBank())} />}>
       {!Object.keys(banks).length && <>
@@ -153,12 +160,15 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
           : k.bad === 'key' ? `${k.name} can’t be opened, because CARDS_KEY was changed in Vercel. Put the old one back.` : <>{k.name} didn’t answer. <button className="lk" onClick={() => void syncCards(true)}>Retry</button></>}</p>)}</div>
       {bad && <p role="alert">{bad}</p>}
       {card && <>
-        <div className="face"><span>{name}</span><b>{card.name}</b><p className="tot"><b>{usd(card.cash ?? card.owed)}</b>{card.cash != null ? 'in the account' : 'owed'}{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
+        <div className="face"><span>{name}</span>{naming ? <form key={card.id} onSubmit={(e) => { e.preventDefault(); rename(String(new FormData(e.currentTarget).get('name'))) }} onKeyDown={(e) => { if (e.key === 'Escape') setNaming(false) }}>
+          <input name="name" aria-label="Account name" defaultValue={card.name} placeholder={given} maxLength={40} autoComplete="off" autoFocus onFocus={(e) => e.target.select()} />
+          <button className="fill">Save</button><button type="button" onClick={() => setNaming(false)}>Cancel</button><small>Leave it empty to go back to {given}.</small></form> : <b>{card.name}</b>}<p className="tot"><b>{usd(card.cash ?? card.owed)}</b>{card.cash != null ? 'in the account' : 'owed'}{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
           {!!card.limit && !hush && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, (card.owed / card.limit) * 100))}%` }} /></span>}</div>
-        {s.cards.length > 1 && <ul className="picks" ref={list}>{s.cards.map((c, i) => sort ? <li key={c.id} className="mv"><span>{c.name}</span>{[-1, 1].map((by) => <button key={by} data-by={by} aria-label={`Move ${c.name} ${by < 0 ? 'up' : 'down'}`} disabled={!s.cards[i + by]} onClick={() => move(i, by)} />)}</li> : <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false) }}><span>{c.name}{c.cash != null && <small>Checking</small>}</span><b>{usd(c.cash ?? c.owed)}</b></button></li>)}</ul>}
+        {s.cards.length > 1 && <ul className="picks" ref={list}>{s.cards.map((c, i) => sort ? <li key={c.id} className="mv"><span>{c.name}</span>{[-1, 1].map((by) => <button key={by} data-by={by} aria-label={`Move ${c.name} ${by < 0 ? 'up' : 'down'}`} disabled={!s.cards[i + by]} onClick={() => move(i, by)} />)}</li> : <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false); setNaming(false) }}><span>{c.name}{c.cash != null && <small>Checking</small>}</span><b>{usd(c.cash ?? c.owed)}</b></button></li>)}</ul>}
         {card.due && <ul><Row name={card.late ? <span className="bad">Payment overdue</span> : 'Payment due'} sub={card.least != null && `At least ${usd(card.least)}`}>{rel(card.due)}</Row>{card.bill != null && <Row name="Last statement">{usd(card.bill)}</Row>}</ul>}
         <p className="acts">
           {s.cards.length > 1 && <button className="lk" onClick={() => setSort(!sort)}>{sort ? 'Done' : 'Reorder'}</button>}
+          {!naming && <button className="lk" onClick={() => setNaming(true)}>Rename</button>}
           {card.due && card.due >= T && !billed && <button className="lk" onClick={() => commit([[newId(), { kind: 'bill', name: card.name, date: card.due!, amount: card.bill ?? card.least, repeat: '', paid: {}, at: Date.now() }]], 'Added to your bills')}>Add to bills</button>}
           {t && <button className="lk" onClick={() => void syncCards(true)}>Refresh</button>}
           {bank && !sure && <button className="lk" onClick={() => setSure(true)}>Disconnect {name}</button>}

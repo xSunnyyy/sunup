@@ -48,7 +48,8 @@ const ids = (a: unknown[]) => a.filter((x): x is string => typeof x === 'string'
 export function readPrefs(x: unknown): Prefs {
   const p = obj(x), place = obj(p.place), lat = num(place.lat, -90, 90), lon = num(place.lon, -180, 180)
   return { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }), ...(num(p.limit, 1, 1e9) && { limit: p.limit as number }),
-    ...(Array.isArray(p.accounts) && { accounts: ids(p.accounts) }), ...(Array.isArray(p.links) && { links: ids(p.links) }) }
+    ...(Array.isArray(p.accounts) && { accounts: ids(p.accounts) }), ...(Array.isArray(p.links) && { links: ids(p.links) }),
+    ...(!!p.names && typeof p.names === 'object' && { names: Object.fromEntries(Object.entries(obj(p.names)).filter((e): e is [string, string] => typeof e[1] === 'string' && !!e[1].trim() && e[1].length <= 40).slice(0, 200)) }) }
 }
 export const readHide = (x: unknown): Record<string, true> => Object.fromEntries(Object.entries(obj(x)).filter((e) => e[1] === true).map(([k]) => [k, true]))
 export const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
