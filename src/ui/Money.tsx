@@ -25,7 +25,7 @@ export function Money({ s }: { s: ReturnType<typeof spend> }) {
   const rate = s.cards.length && day ? Math.max(0, s.besides) / day : null, each = left != null && left > 0 && togo ? left / togo : 0
   const late = m.un.filter((r) => r.late).length, state = left != null && left < 0 ? 'Short' : late ? `${late} bill${late > 1 ? 's' : ''} overdue` : left == null || rate == null || !togo ? '' : rate <= each ? 'On track' : 'Spending fast'
   const next = due[0] ?? m.after.find((r) => !r.done), tills = s.cards.filter((c) => c.cash != null)
-  const pill = (name: ReactNode, sum: string) => <li className="pill">{name} <b>{sum}</b></li>
+  const pill = (name: ReactNode, sum: string) => <li className="pill"><span>{name}</span> <b>{sum}</b></li>
   const cell = (name: string, what: ReactNode) => <li><small>{name}</small><b>{what}</b></li>
   return (
     <section id="money" aria-label="Bills">
@@ -33,13 +33,13 @@ export function Money({ s }: { s: ReturnType<typeof spend> }) {
       <div className="hero">
         <p className="tot"><small>{left == null ? 'Bills due' : left < 0 ? 'Short before payday' : 'Left to spend'}</small><b>{usd(left == null ? m.sum : Math.abs(left))}</b>
           {m.end ? `${togo} day${togo > 1 ? 's' : ''} to payday` : 'in the next two weeks'}{left == null ? blank : each > 0 && !hush && `, about ${usd(Math.floor(each * 100) / 100)} a day`}</p>
+        {state && <p className="state">{state}</p>}
         {left != null && <ul className="pills">
-          <li><button className="pill" onClick={() => (bank ? document.getElementById('cards')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' }) : openId(b.payday!.id))}>{bank ? (tills.length === 1 ? tills[0]!.name : 'In checking') : 'Your paycheck'} <b>{usd(bank ? s.cash : pay!)}</b><i aria-hidden="true" /></button></li>
+          <li><button className="pill" onClick={() => (bank ? document.getElementById('cards')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' }) : openId(b.payday!.id))}><span>{bank ? (tills.length === 1 ? tills[0]!.name : 'In checking') : 'Your paycheck'}</span><i aria-hidden="true" /> <b>{usd(bank ? s.cash : pay!)}</b></button></li>
           {gone > 0 && pill('Bills paid', '−' + usd(gone))}
           {(m.sum > 0 || blank) && pill(<>Bills still due{blank}</>, '−' + usd(m.sum))}
           {!!bought && bought > 0 && pill(bank ? 'On cards since payday' : 'Spent', '−' + usd(bought))}
         </ul>}
-        {state && <p className="state">{state}</p>}
         <ul className="cells">
           {next && cell('Next bill', <>{next.b.name}, {next.late ? lateBy(next.d) : rel(next.d)}</>)}
           {s.cards.length > 0 && cell('Spent today', usd(Math.max(0, s.sum(T, T))))}
