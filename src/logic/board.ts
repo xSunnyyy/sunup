@@ -197,8 +197,8 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   }
 
   // ---- the sentence and the one next thing
-  function say() {
-    if (!rows.length && !G.at) return 'Type whatever is on your mind. It will find its place.'
+  function say(box: boolean) {
+    if (!rows.length && !G.at) return box ? 'Type whatever is on your mind. It will find its place.' : 'Nothing here yet. Press an hour or a day to add something.'
     const ev = timed(T).filter((e) => !e.done), on = ev.find((e) => e.time <= N && e.time + e.dur > N), nx = ev.find((e) => e.time > N)
     const o: string[] = []
     if (on) o.push(`${on.name} until ${clock(on.until)}.`)
@@ -270,7 +270,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   }
 
   return {
-    T, N, rel, notes, goals, links, timed, whole, gaps, slot, money, tasks, weather, wet, say: () => brief(say()), sayMoney: () => brief(sayMoney()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
+    T, N, rel, notes, goals, links, timed, whole, gaps, slot, money, tasks, weather, wet, /** `box` says whether the brain dump is on the page. */ say: (box = true) => brief(say(box)), sayMoney: () => brief(sayMoney()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
     rough: (s: string) => rough(W(s)),
     billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
     /** The occurrence of a repeating bill or event that an edit is about when none was picked: the next, or else the last. */

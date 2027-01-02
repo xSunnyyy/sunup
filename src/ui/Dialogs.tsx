@@ -49,8 +49,9 @@ export function Dialogs({ dlg, beside }: { dlg: Dlg | null; beside: boolean }) {
   const is = kept?.d, side = !!is && SIDE.includes(is.is)
   const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', day: 'The day', search: 'Search', cals: 'Calendars', settings: 'Settings' }[dlg.is]
   return (
-    <dialog id="ed" ref={ref} className={side ? 'slide' : undefined} aria-label={label} onClose={() => { if (!ref.current!.open) open(null) }}
-      onClick={(e) => { if ((is?.is === 'peek' || is?.is === 'day') && e.target === e.currentTarget) open(null) }}>
+    <dialog id="ed" ref={ref} className={side ? (beside ? 'slide beside' : 'slide') : undefined} aria-label={label} onClose={() => { if (!ref.current!.open) open(null) }}
+      onClick={(e) => { if (e.currentTarget.matches(':modal') && (is?.is === 'peek' || is?.is === 'day') && e.target === e.currentTarget) open(null) }}>
+      <div className="in">
       {is?.is === 'edit' && <Edit key={kept!.n} {...is} />}
       {is?.is === 'plan' && <Plan key={kept!.n} {...is} />}
       {is?.is === 'peek' && <Peek id={is.id} />}
@@ -58,6 +59,7 @@ export function Dialogs({ dlg, beside }: { dlg: Dlg | null; beside: boolean }) {
       {is?.is === 'search' && <Search key={kept!.n} />}
       {is?.is === 'cals' && <Cals />}
       {is?.is === 'settings' && <Settings />}
+      </div>
     </dialog>
   )
 }

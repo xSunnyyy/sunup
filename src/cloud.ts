@@ -17,7 +17,7 @@ export const wake = () => (link ??= import('./firebase').then((m) => {
 
 const TOO_BIG = 900_000
 /** Raise this when there is a new kind of thing to sync. 2 added goals and banks. */
-const READS = 3
+const READS = 4
 
 /** Listens when the person signed in is the one this device's board belongs to. Safe to call at any time. */
 export async function attach() {

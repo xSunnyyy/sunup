@@ -73,6 +73,12 @@ export function spend(feeds: Feed[], T: string, payStart: string | null, bills: 
   }
 }
 
+/** The accounts in the order picked. New ones come last, as the bank gave them. */
+export function inOrder<C extends { id: string }>(cards: C[], order: string[] = []): C[] {
+  const at = (c: C) => (order.indexOf(c.id) + 1 || order.length + 1)
+  return [...cards].sort((a, b) => at(a) - at(b))
+}
+
 /** What can still be spent before payday. With a checking account it starts from what is in it now, and the cards still
  * have to be paid out of that; without one, from the paycheck typed in. `bought` is what has been spent or put on cards. */
 export function leftOver(m: { sum: number; left: number | null }, s: ReturnType<typeof spend>) {

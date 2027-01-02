@@ -9,7 +9,7 @@ it('brings back exactly what was saved, without the examples', () => {
   const items: Items = Object.fromEntries(lines.map((l, i) => ['a' + i, JSON.parse(JSON.stringify({ ...parse(l, T, 8), at: i }))]))
   Object.assign(items.a0!, { auto: true, paid: { '2026-12-31': T }, skip: ['2027-01-31'], until: '2027-06-01' })
   Object.assign(items.a4!, { anchor: T, was: { time: null, dur: null }, last: T })
-  const prefs = { place: { name: 'X', lat: 1, lon: 2 }, hush: true, zone: 'Europe/London' }, hide = { 'a@b.c': true as const }
+  const prefs = { place: { name: 'X', lat: 1, lon: 2 }, hush: true, zone: 'Europe/London', accounts: ['b', 'a'] }, hide = { 'a@b.c': true as const }
   const text = writeBackup({ items: { ...items, s: { kind: 'note', name: 'example', sample: true } }, prefs, hide }, T)
   const back = readBackup(text)
   delete items.a1!.auto

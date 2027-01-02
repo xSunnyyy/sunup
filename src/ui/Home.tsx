@@ -9,7 +9,7 @@ import { Todo } from './Todo'
 
 /** The first page: today, what there is to do, notes, and the places you go. */
 export function Home() {
-  return <main id="tab-home"><Day /><div><Quick /><Notes /></div><div><Todo /><Cash /></div></main>
+  return <main id="tab-home"><Day /><div><Quick /><Cash /></div><div><Todo /><Notes /></div></main>
 }
 
 /** Links to other sites. Editing turns each one into a way to change it. */

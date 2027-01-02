@@ -217,6 +217,7 @@ test('a card connected on one device shows on the other, and leaves both', async
   await a.getByRole('button', { name: 'Connect a bank' }).click()
   for (const p of [a, b]) {
     await expect(p.locator('#cards')).toContainText('$12.50')
+    await p.getByRole('button', { name: 'Recent purchases (1)' }).click()
     await expect(p.locator('#recent')).toContainText('Corner Market')
   }
   expect(asked).toContain('add pub')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { catName, spend, type Feed, type Tx } from './spend'
+import { catName, inOrder, spend, type Feed, type Tx } from './spend'
 
 const tx = (on: string, amount: number, cat = 'FOOD_AND_DRINK'): Tx => ({ id: on + amount + cat, card: 'c', name: 'Shop', on, amount, cat })
 const feed = (...t: Tx[]): Feed => ({ at: 1, cards: [{ id: 'c', name: 'Everyday', owed: 100.1, limit: 1000, free: 899.9, due: null, least: null, bill: null, late: false }], tx: t })
@@ -50,4 +50,9 @@ describe('card spending', () => {
     expect([s.month, s.free, s.besides]).toEqual([397.12, 320, 397.12])
   })
   it('names a kind it has not met', () => { expect([catName('PET_CARE'), catName('GENERAL_MERCHANDISE'), catName('')]).toEqual(['Pet care', 'Shopping', 'Other']) })
+})
+
+it('puts accounts in the order picked, new ones last', () => {
+  const of = (order?: string[]) => inOrder([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], order).map((c) => c.id).join('')
+  expect([of(), of(['c', 'gone', 'a'])]).toEqual(['abcd', 'cabd'])
 })

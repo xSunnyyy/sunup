@@ -92,25 +92,26 @@ export function App() {
     const key = (e: KeyboardEvent) => {
       if (dlgOpen) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open({ is: 'search' }) }
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); document.getElementById('box')?.focus() }
+      const box = document.getElementById('box')
+      if (box && e.key === '/' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')) { e.preventDefault(); box.focus() }
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
   }, [dlgOpen])
 
   // On the calendar page the panel stands beside the calendar, which makes room for it.
-  const beside = tab === 'today' && !small, aside = beside && !!dlg && SIDE.includes(dlg.is)
+  const beside = tab === 'today' && !small, aside = beside && !!dlg && SIDE.includes(dlg.is), panels = <Dialogs dlg={dlg} beside={beside} />
 
   return (
     <Ctx value={app}>
       {tab === 'home' && <Scene />}
       <div className={`page ${tab}${aside ? ' aside' : ''}`}>
         <Header tab={tab} />
-        <Dump />
+        {tab === 'home' && <Dump />}
         <Status />
-        {tab === 'budget' ? <Budget /> : tab === 'today' ? <main id="tab-today"><Month /></main> : <Home />}
+        {tab === 'budget' ? <Budget /> : tab === 'today' ? <main id="tab-today"><Month />{panels}</main> : <Home />}
       </div>
-      <Dialogs dlg={dlg} beside={beside} />
+      {tab !== 'today' && panels}
       <div role="status">
         {note && <div id="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { const u = note.undo!; setNote(null); u() }}>Undo</button>}</div>}
       </div>

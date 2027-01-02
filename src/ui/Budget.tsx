@@ -3,12 +3,12 @@ import { flushSync } from 'react-dom'
 import { useApp, useMedia } from '../app'
 import { connectBank, dropBank, syncCards, useMine, when } from '../cards'
 import { clock, fmt, plus } from '../logic/dates'
-import { catName, spend, type Card, type Span, type Tx } from '../logic/spend'
+import { catName, inOrder, spend, type Card, type Span, type Tx } from '../logic/spend'
 import { newId, patch, useStore } from '../store'
 import { Icon } from './Day'
 import { Money } from './Money'
 
-type Sums = ReturnType<typeof spend>
+type Sums = ReturnType<typeof spend> & { T: string }
 const SPANS: [Span, string][] = [['pay', 'Since payday'], ['month', 'This month'], ['year', '12 months']]
 const Pane = ({ id, label, title, aside, children }: { id: string; label: string; title?: ReactNode; aside?: ReactNode; children: ReactNode }) => (
   <section id={id} className="pane" aria-label={label}><div className="head"><h2>{title ?? label}</h2>{aside}</div>{children}</section>
@@ -20,17 +20,17 @@ function Pick<K extends string>({ label, of, on, set }: { label: string; of: [K,
 const Row = ({ name, sub, children }: { name: ReactNode; sub?: ReactNode; children: ReactNode }) => <li className="fact"><span>{name}{sub && <small>{sub}</small>}</span><b>{children}</b></li>
 
 export function Budget() {
-  const { b } = useApp(), { cards, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState(''), [since, setSince] = useState<Span | ''>('')
-  const s = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), full = s.cards.length > 0
+  const { b } = useApp(), { cards, banks, prefs } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState(''), [since, setSince] = useState<Span | ''>(''), [buys, setBuys] = useState(false)
+  const sums = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), s = { ...sums, T: b.T, cards: inOrder(sums.cards, prefs.accounts) }, full = s.cards.length > 0
   return (
     <main id="tab-budget" className={full ? 'full' : undefined}>
       <div className="stack"><Money s={s} />{full && <Limit s={s} />}<Goals /></div>
       {full ? <div className="rest">
         <Pulse s={s} />
         <Pace s={s} /><Months s={s} />
-        <Cats s={s} cat={cat} pick={(c, span) => { setCat(c); setSince(c && span) }} /><Cards s={s} mine={mine} />
+        <Cats s={s} cat={cat} pick={(c, span) => { setCat(c); setSince(c && span); if (c) setBuys(true) }} /><Cards s={s} mine={mine} />
       </div> : (has || mine) && <Cards s={s} mine={mine} />}
-      {full && <Recent s={s} cat={cat} setCat={setCat} since={since} setSince={setSince} />}
+      {full && <Recent on={buys} flip={() => setBuys(!buys)} s={s} cat={cat} setCat={setCat} since={since} setSince={setSince} />}
     </main>
   )
 }
@@ -87,8 +87,8 @@ function Months({ s }: { s: Sums }) {
 }
 
 function Cats({ s, cat, pick }: { s: Sums; cat: string; pick: (c: string, span: Span) => void }) {
-  const { b: { usd, payday } } = useApp(), [span, setSpan] = useState<Span>('month')
-  const all = s.cats(span), rows = all.length > 6 ? all.slice(0, 5) : all, rest = all.slice(rows.length), total = all.reduce((n, c) => n + c.sum, 0)
+  const { b: { usd, payday } } = useApp(), [picked, setSpan] = useState<Span | null>(null), span = picked && (payday || picked !== 'pay') ? picked : payday ? 'pay' : 'month'
+  const all = s.cats(span), rows = all.length > 6 ? all.slice(0, 5) : all, rest = all.slice(rows.length), net = s.sum(s.starts[span], s.T), back = Math.round((all.reduce((n, c) => n + c.sum, 0) - net) * 100) / 100
   const parts = [...rows, ...(rest.length ? [{ cat: null, sum: rest.reduce((n, c) => n + c.sum, 0), part: rest.reduce((n, c) => n + c.part, 0) }] : [])]
   let at = 0
   return (
@@ -97,12 +97,12 @@ function Cats({ s, cat, pick }: { s: Sums; cat: string; pick: (c: string, span: 
       {all.length ? <>
         <div className="ring inset">
           <svg viewBox="0 0 42 42" aria-hidden="true">{parts.map((p, i) => { const el = <circle key={i} className={'c' + i} cx="21" cy="21" r="17" pathLength="100" strokeDasharray={`${Math.max(0.5, p.part * 100 - (parts.length > 1 ? 1.2 : 0))} 100`} strokeDashoffset={-at} />; at += p.part * 100; return el })}</svg>
-<p className="tot"><small>Spent</small><b>{usd(Math.round(total * 100) / 100)}</b></p>
+<p className="tot"><small>Spent</small><b>{usd(net)}</b></p>
         </div>
         <ul>{parts.map((p, i) => {
           const inside = <><i className={'c' + i} /><span>{p.cat == null ? 'Everything else' : catName(p.cat)}</span><b>{usd(Math.round(p.sum * 100) / 100)}</b><small>{Math.round(p.part * 100)}%</small></>
           return <li key={i}>{p.cat == null ? <div className="cat">{inside}</div> : <button className="cat" aria-pressed={cat === p.cat} title="Show these purchases" onClick={() => pick(cat === p.cat ? '' : p.cat!, span)}>{inside}</button>}</li>
-        })}</ul>
+        })}{back > 0 && <li><div className="cat"><i /><span>Refunds</span><b>−{usd(back)}</b><small /></div></li>}</ul>
       </> : <p className="none">Nothing spent in this time.</p>}
     </Pane>
   )
@@ -126,8 +126,16 @@ function Goals() {
 }
 
 function Cards({ s, mine }: { s: Sums; mine: boolean }) {
-  const { b: { usd, rel, hush, T }, toast, commit } = useApp(), { cards, banks, items } = useStore(), touch = useMedia('(pointer:coarse)')
-  const [pick, setPick] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(''), [sure, setSure] = useState(false)
+  const { b: { usd, rel, hush, T }, toast, commit } = useApp(), { cards, banks, items, prefs } = useStore(), touch = useMedia('(pointer:coarse)')
+  const [pick, setPick] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(''), [sure, setSure] = useState(false), [sort, setSort] = useState(false), list = useRef<HTMLUListElement>(null)
+  function move(i: number, by: number) {
+    const ids = s.cards.map((c) => c.id), [id] = ids.splice(i, 1)
+    ids.splice(i + by, 0, id!)
+    flushSync(() => patch({ prefs: { ...prefs, accounts: ids } }))
+    // The keyboard stays on the account that moved, on the other arrow once it can go no further.
+    const at = list.current?.children[i + by]?.querySelectorAll('button')
+    ;[...(at ?? [])].sort((a) => (a.dataset.by === String(by) ? -1 : 1)).find((x) => !x.disabled)?.focus()
+  }
   const card = s.cards.find((c) => c.id === pick) ?? s.cards[0], bankOf = (c: Card) => Object.keys(cards).find((id) => cards[id]!.cards.includes(c))
   const bank = card && bankOf(card), name = bank ? banks[bank]?.name : '', at = Math.max(0, ...Object.values(cards).map((f) => f.at)), t = at ? when(at) : null
   const run = async (f: () => Promise<string>) => { setBusy(true); setBad(''); setBad(await f()); setBusy(false) }
@@ -147,9 +155,10 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
       {card && <>
         <div className="face"><span>{name}</span><b>{card.name}</b><p className="tot"><b>{usd(card.cash ?? card.owed)}</b>{card.cash != null ? 'in the account' : 'owed'}{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
           {!!card.limit && !hush && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, (card.owed / card.limit) * 100))}%` }} /></span>}</div>
-        {s.cards.length > 1 && <ul className="picks">{s.cards.map((c) => <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false) }}><span>{c.name}{c.cash != null && <small>Checking</small>}</span><b>{usd(c.cash ?? c.owed)}</b></button></li>)}</ul>}
+        {s.cards.length > 1 && <ul className="picks" ref={list}>{s.cards.map((c, i) => sort ? <li key={c.id} className="mv"><span>{c.name}</span>{[-1, 1].map((by) => <button key={by} data-by={by} aria-label={`Move ${c.name} ${by < 0 ? 'up' : 'down'}`} disabled={!s.cards[i + by]} onClick={() => move(i, by)} />)}</li> : <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false) }}><span>{c.name}{c.cash != null && <small>Checking</small>}</span><b>{usd(c.cash ?? c.owed)}</b></button></li>)}</ul>}
         {card.due && <ul><Row name={card.late ? <span className="bad">Payment overdue</span> : 'Payment due'} sub={card.least != null && `At least ${usd(card.least)}`}>{rel(card.due)}</Row>{card.bill != null && <Row name="Last statement">{usd(card.bill)}</Row>}</ul>}
         <p className="acts">
+          {s.cards.length > 1 && <button className="lk" onClick={() => setSort(!sort)}>{sort ? 'Done' : 'Reorder'}</button>}
           {card.due && card.due >= T && !billed && <button className="lk" onClick={() => commit([[newId(), { kind: 'bill', name: card.name, date: card.due!, amount: card.bill ?? card.least, repeat: '', paid: {}, at: Date.now() }]], 'Added to your bills')}>Add to bills</button>}
           {t && <button className="lk" onClick={() => void syncCards(true)}>Refresh</button>}
           {bank && !sure && <button className="lk" onClick={() => setSure(true)}>Disconnect {name}</button>}
@@ -162,14 +171,15 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
   )
 }
 
-function Recent({ s, cat, setCat, since, setSince }: { s: Sums; cat: string; setCat: (c: string) => void; since: Span | ''; setSince: (k: Span | '') => void }) {
+function Recent({ on, flip, s, cat, setCat, since, setSince }: { on: boolean; flip: () => void; s: Sums; cat: string; setCat: (c: string) => void; since: Span | ''; setSince: (k: Span | '') => void }) {
   const { b: { usd, rel, payday } } = useApp(), [q, setQ] = useState(''), [card, setCard] = useState(''), [n, setN] = useState(8), list = useRef<HTMLUListElement>(null)
   const names = new Map(s.cards.map((c) => [c.id, c.name])), words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const hits = s.tx.filter((t) => (!card || t.card === card) && (!cat || t.cat === cat) && (!since || t.on >= s.starts[since]) && words.every((w) => t.name.toLowerCase().includes(w)))
   const kinds = [...new Set(s.tx.map((t) => t.cat))].sort((a, b) => catName(a).localeCompare(catName(b)))
   const day = (t: Tx) => { const r = rel(t.on); return r === 'today' || r === 'yesterday' ? r[0]!.toUpperCase() + r.slice(1) : fmt(t.on, { month: 'short', day: 'numeric' }) }
   return (
-    <Pane id="recent" label="Recent purchases">
+    <Pane id="recent" label="Recent purchases" title={<button className="fold" aria-expanded={on} onClick={flip}>Recent purchases {s.tx.length > 0 && <span className="q">({s.tx.length})</span>}</button>}>
+      {on && <>
       <div className="sift">
         <input type="search" aria-label="Search purchases" placeholder="Search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Kind" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Every kind</option>{kinds.filter(Boolean).map((k) => <option key={k} value={k}>{catName(k)}</option>)}</select>
@@ -185,12 +195,14 @@ function Recent({ s, cat, setCat, since, setSince }: { s: Sums; cat: string; set
         {hits.length > n && <button className="lk" onClick={() => setN(n + 25)}>Show more</button>}
         {n > 8 && <button className="lk" onClick={() => { flushSync(() => setN(8)); list.current?.closest('section')?.scrollIntoView({ block: 'nearest' }) }}>Show less</button>}
       </p>}
+      </>}
     </Pane>
   )
 }
 
 function Limit({ s }: { s: Sums }) {
   const { b: { usd, hush, T } } = useApp(), { prefs } = useStore(), { limit } = prefs, [edit, setEdit] = useState(false), left = limit ? Math.round((limit - s.free) * 100) / 100 : 0, part = limit ? s.free / limit : 0, bills = Math.round((s.month - s.free) * 100) / 100
+  const day = +T.slice(8), along = day / (day + s.daysLeft - 1), ahead = limit ? Math.round((limit * along - s.free) * 100) / 100 : 0
   function save(text: string) {
     const n = parseFloat(text.replace(/[$,\s]/g, ''))
     patch({ prefs: { ...prefs, limit: n >= 1 && n <= 1e9 ? n : undefined } })
@@ -200,12 +212,14 @@ function Limit({ s }: { s: Sums }) {
     <Pane id="limit" label="Monthly limit">
       {limit && !edit ? <>
         <p className="tot"><b>{usd(Math.abs(left))}</b>{left < 0 ? <span className="bad">over your {usd(limit)} limit</span> : `left of ${usd(limit)} this month`}</p>
-        <div className="steps inset" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={!hush && i < Math.ceil(part * 20) ? 'on' : undefined} />)}</div>
+        <div className="meter">
+          <p aria-hidden="true"><span style={{ left: `${along * 100}%`, transform: `translateX(-${along * 100}%)` }}>Today</span></p>
+          <div aria-hidden="true">{!hush && <i style={{ width: `${Math.min(1, Math.max(0, part)) * 100}%` }} />}<b style={{ left: `${along * 100}%` }} /></div>
+          <p><span>{usd(s.free)} spent</span><span>{usd(limit)} limit</span></p>
+        </div>
+        {!hush && left >= 0 && <p className="state">{ahead >= 0 ? `${usd(ahead)} under an even pace` : `${usd(-ahead)} over an even pace`}</p>}
         <p className="q">{left > 0 ? `About ${usd(Math.floor(left / s.daysLeft))} a day for the ${s.daysLeft > 1 ? `${s.daysLeft} days` : 'day'} left.` : `${s.daysLeft} day${s.daysLeft > 1 ? 's' : ''} left this month.`}</p>
-        <ul>
-          <Row name={`Spent since ${fmt(T.slice(0, 8) + '01', { month: 'long', day: 'numeric' })}`} sub="On every connected account">{usd(s.free)}</Row>
-          {bills > 0 && <Row name="Bills paid" sub="Not counted">{usd(bills)}</Row>}
-        </ul>
+        {bills > 0 && <ul><Row name="Bills paid" sub="Not counted">{usd(bills)}</Row></ul>}
         <p className="q">Starts over on the 1st. Your bills, paychecks, transfers and card payments don’t count.</p>
         <p className="acts"><button className="lk" onClick={() => setEdit(true)}>Change limit</button></p>
       </> : (
