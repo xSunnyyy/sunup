@@ -121,7 +121,7 @@ details{margin-top:6px}summary{cursor:pointer;font-weight:650;min-height:44px;di
 /* Budget */
 .tot b{display:block;font-size:34px;line-height:1.2;font-weight:650;letter-spacing:-.02em}.tot{color:var(--quiet);text-wrap:pretty}.tot b{color:var(--ink)}
 .bar{display:flex;gap:3px;height:18px;margin:14px 0 10px;border-radius:8px;overflow:hidden}.bar i{min-width:6px;flex-basis:0}
-.gone{background:var(--gone)}.owed{background:var(--bill)}.left{background:var(--left);box-shadow:inset 0 0 0 1px var(--quiet)}
+.gone{background:var(--gone)}.owed{background:var(--bill)}.bought{background:repeating-linear-gradient(135deg,var(--quiet) 0 4px,var(--coffee) 4px 7px)}.left{background:var(--left);box-shadow:inset 0 0 0 1px var(--quiet)}
 .bar .left{border-radius:0 8px 8px 0}.bar .left:first-child{border-radius:8px}
 .parts{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px}.parts span{display:flex;align-items:center;gap:7px}.parts i{width:11px;height:11px;border-radius:4px}
 #money h3{font-size:17px;font-weight:650;margin:20px 0 0;padding-bottom:8px;border-bottom:1px solid var(--hair)}

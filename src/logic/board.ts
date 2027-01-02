@@ -144,6 +144,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     now.sort(by)
     after.sort(by)
     const un = now.filter((r) => !r.done)
+    const counted: number[] = []
     let left: number | null = null, last: string | null = null
     if (payday) for (let i = 0; i < 62 && !last; i++) if (paidPattern(payday, plus(T, -i))) last = plus(T, -i)
     if (payday && end && payday.amount != null) {
@@ -151,10 +152,10 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
       left = payday.amount
       for (const b of bills) for (const d of occ(b, b.auto ? start : b.date, plus(end, -1)))
         // An older bill comes out of the paycheck it was paid from.
-        if (d >= start || (b.paid?.[d] ?? T) >= start) left -= b.amount || 0
+        if (d >= start || (b.paid?.[d] ?? T) >= start) { left -= b.amount || 0; if (b.amount) counted.push(b.amount) }
       left = cents(left)
     }
-    return { end, last, left, rows: now, after, un, sum: cents(un.reduce((t, r) => t + (r.b.amount || 0), 0)), blank: un.filter((r) => r.b.amount == null).length }
+    return { end, last, left, counted, rows: now, after, un, sum: cents(un.reduce((t, r) => t + (r.b.amount || 0), 0)), blank: un.filter((r) => r.b.amount == null).length }
   }
   const money = sortMoney()
 

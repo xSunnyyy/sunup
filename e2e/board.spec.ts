@@ -639,33 +639,36 @@ test('the cards add up, filter, and keep a limit', async ({ page }) => {
   const card = (id: string, name: string, owed: number, more = {}) => ({ id, name, owed, limit: 1000, free: 1000 - owed, due: null, least: null, bill: null, late: false, ...more })
   const at = Date.parse('2026-12-25T15:00:00Z')
   await page.addInitScript((d) => { for (const k in d) localStorage['mb-' + k] ??= JSON.stringify(d[k as never]) }, {
-    items: {}, banks: { one: { name: 'First Bank', sealed: 'x' }, two: { name: 'Second Bank', sealed: 'y' } },
+    items: { p: { kind: 'payday', name: 'Payday', date: '2027-01-01', repeat: 'biweekly', amount: 1000 }, w: { kind: 'bill', name: 'Trip', date: '2026-12-26', amount: 60, paid: {} } }, banks: { one: { name: 'First Bank', sealed: 'x' }, two: { name: 'Second Bank', sealed: 'y' } },
     cards: {
-      one: { at, cards: [card('a', 'Everyday', 150, { due: '2027-01-05', least: 25, bill: 90 })], tx: [shop('1', 'a', 'Corner Market', '2026-12-20', 60, 'FOOD_AND_DRINK'), shop('2', 'a', 'Payment', '2026-12-19', -500, 'LOAN_PAYMENTS'), shop('3', 'a', 'Corner Market', '2026-11-02', 50, 'FOOD_AND_DRINK'), shop('4', 'a', 'Old Shop', '2026-10-30', 9, 'TRAVEL')] },
+      one: { at, cards: [card('a', 'Everyday', 150, { due: '2027-01-05', least: 25, bill: 90 })], tx: [shop('1', 'a', 'Corner Market', '2026-12-20', 60, 'FOOD_AND_DRINK'), shop('2', 'a', 'Payment', '2026-12-19', -500, 'LOAN_PAYMENTS'), shop('6', 'a', 'Kiosk', '2026-12-21', 10, 'FOOD_AND_DRINK'), shop('3', 'a', 'Corner Market', '2026-11-02', 50, 'FOOD_AND_DRINK'), shop('4', 'a', 'Old Shop', '2026-10-30', 9, 'TRAVEL')] },
       two: { at, cards: [card('b', 'Travel', 40), { ...card('k', 'Everyday Checking', 0), limit: null, cash: 812 }], tx: [shop('5', 'b', 'Sky Air', '2026-12-10', 40, 'TRAVEL')], bad: 'again' },
     },
   })
   await start(page)
   await tab(page, 'Budget')
-  await expect(page.locator('#pulse')).toContainText('$100spent, 100% more than this time last month')
+  await expect(page.locator('#pulse')).toContainText('$110spent, 120% more than this time last month')
   await expect(page.locator('#pulse')).toContainText('$190')
   await expect(page.locator('#pulse')).toContainText('In checking1 account$812')
   await page.locator('#cards').getByRole('button', { name: /^Everyday Checking/ }).click()
   await expect(page.locator('.face')).toContainText('$812in the account')
   await page.locator('#cards').getByRole('button', { name: 'Everyday $150' }).click()
+  // The $60 purchase is the $60 bill, and the payment to the card is no purchase.
+  await expect(page.locator('#money .tot')).toHaveText('$930left after bills and spending, until payday on Friday, Jan 1')
+  await expect(page.locator('#money .parts span')).toHaveText(['Still due $60', 'Spent $10', 'Left $930'])
   await page.getByRole('button', { name: 'November, $50' }).click()
   await expect(page.locator('#months')).toContainText('$50 spent in November')
   await expect(page.locator('#cards')).toContainText('Second Bank needs you to sign in again.')
   const buys = page.locator('#recent .buy')
-  await expect(buys).toHaveCount(5)
+  await expect(buys).toHaveCount(6)
   await page.locator('#cats').getByRole('button', { name: /^Travel/ }).click()
   await expect(buys).toHaveText([/Sky Air/, /Old Shop/])
   await page.getByLabel('Account', { exact: true }).selectOption('Everyday')
   await expect(buys).toHaveText([/Old Shop/])
   await page.getByLabel('Most to spend').fill('$170')
   await page.getByRole('button', { name: 'Save limit' }).click()
-  await expect(page.locator('#limit')).toContainText('$70left of $170')
-  await expect(page.locator('#limit')).toContainText('About $10 a day for the 7 days left.')
+  await expect(page.locator('#limit')).toContainText('$60left of $170')
+  await expect(page.locator('#limit')).toContainText('About $8 a day for the 7 days left.')
   await page.getByRole('button', { name: 'Add to bills' }).click()
   await expect(page.locator('#money')).toContainText('Everyday')
   await expect(page.getByRole('button', { name: 'Add to bills' })).toHaveCount(0)

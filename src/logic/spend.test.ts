@@ -30,9 +30,14 @@ describe('card spending', () => {
     expect(s.daysLeft).toBe(1)
     expect(spend([], '2027-02-10', null)).toMatchObject({ month: 0, owed: 0, daysLeft: 19, change: null })
   })
-  it('counts spending from checking, but not as owed or as something still to pay off', () => {
+  it('counts spending from checking, but not as owed', () => {
     const chk: Feed = { at: 1, cards: [{ ...feed().cards[0]!, id: 'k', owed: 0, cash: 500 }], tx: [{ ...tx('2027-03-08', 30), card: 'k' }, { ...tx('2027-03-08', 90, 'LOAN_PAYMENTS'), card: 'k' }, { ...tx('2027-03-08', -900, 'INCOME'), card: 'k' }] }
-    expect(spend([feed(tx('2027-03-09', 20)), chk], '2027-03-10', '2027-03-05')).toMatchObject({ month: 50, pay: 50, onCredit: 20, owed: 100.1, cash: 500, credit: 1 })
+    expect(spend([feed(tx('2027-03-09', 20)), chk], '2027-03-10', '2027-03-05')).toMatchObject({ month: 50, pay: 50, besides: 50, owed: 100.1, cash: 500, credit: 1 })
+  })
+  it('takes a bill out of the paycheck once, however it was paid', () => {
+    const f = [feed(tx('2027-03-06', 60.1, 'RENT_AND_UTILITIES'), tx('2027-03-07', 60.1), tx('2027-03-08', 5), tx('2027-03-01', 12))]
+    expect(spend(f, '2027-03-10', '2027-03-05', [60.1, 12]).besides).toBe(65.1)
+    expect(spend(f, '2027-03-10', '2027-03-05').besides).toBe(125.2)
   })
   it('names a kind it has not met', () => { expect([catName('PET_CARE'), catName('GENERAL_MERCHANDISE'), catName('')]).toEqual(['Pet care', 'Shopping', 'Other']) })
 })
