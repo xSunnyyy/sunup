@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useApp } from '../app'
+import { useApp, useHue } from '../app'
 import { quarter } from '../logic/board'
 import { clock, fmt, plus, short, span } from '../logic/dates'
 import { MKT } from '../logic/market'
@@ -19,13 +19,13 @@ const ICON = {
 export const Icon = ({ is, size = 22, bold = 1.8 }: { is: keyof typeof ICON; size?: number; bold?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={bold} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[is]} /></svg>
 )
-const Tile = ({ is }: { is: keyof typeof ICON }) => (
-  <span className={'tile ' + is} aria-hidden="true"><Icon is={is} /></span>
+const Tile = ({ is, hue = '' }: { is: keyof typeof ICON; hue?: string }) => (
+  <span className={`tile ${is} ${hue}`} aria-hidden="true"><Icon is={is} /></span>
 )
 
 /** The day that is picked, in order: what lasts all day, then each thing at its time with the free time between. */
 export function Day() {
-  const { b, small, sel, show, open, openId } = useApp(), { gcal, cal } = useStore()
+  const { b, small, sel, show, open, openId } = useApp(), { gcal, cal } = useStore(), hue = useHue()
   const { T, N } = b, isT = sel === T, ev = b.timed(sel)
   const lo = Math.floor(Math.min(7, isT ? N : 7, ...ev.map((e) => e.time)))
   const hi = Math.min(24, Math.ceil(Math.max(21, isT ? N + 0.5 : 0, ...ev.map((e) => e.time + e.dur))))
@@ -38,7 +38,7 @@ export function Day() {
     out.push([e.time, (
       <li key={e.id + e.time} className={['ev', past && 'past', e.done && 'dn'].filter(Boolean).join(' ')}>
         <Press className="row" id={e.id} name={e.name} onClick={() => openId(e.id, e.on)} label={`${brief(e.name)}, ${short(e.from)} to ${clock(e.until)}`}>
-          <Tile is={e.kind === 'task' ? 'task' : calls.has(e.id) ? 'call' : 'event'} />
+          <Tile is={e.kind === 'task' ? 'task' : calls.has(e.id) ? 'call' : 'event'} hue={e.kind === 'task' ? '' : hue(e.id)} />
           <span className="what"><span className="n"><Linked name={e.name} /></span>{' '}<span className="t">{short(e.from)} to {clock(e.until)}</span>{on && <span className="t">, happening now</span>}</span>
         </Press>
       </li>
@@ -65,7 +65,7 @@ export function Day() {
         {!isT && <button className="lk" onClick={() => show(T)}>Back to today</button>}
       </div>
       <ul id="also">
-        {b.whole(sel).map((e) => <li key={e.id}><Press className="row" id={e.id} name={e.name} onClick={() => openId(e.id, e.on)}><Tile is="event" /><span className="what"><span className="n"><Linked name={e.name} /></span>{' '}<span className="t">All day</span></span></Press></li>)}
+        {b.whole(sel).map((e) => <li key={e.id}><Press className="row" id={e.id} name={e.name} onClick={() => openId(e.id, e.on)}><Tile is="event" hue={hue(e.id)} /><span className="what"><span className="n"><Linked name={e.name} /></span>{' '}<span className="t">All day</span></span></Press></li>)}
         {b.billsOn(sel).map((x) => <li key={x.id}><button className="row" data-ed={x.id} onClick={() => openId(x.id, sel)}><Tile is="bill" /><span className="what"><span className="n">{x.name}</span>{' '}<span className="t">{x.auto ? 'On autopay' : 'Bill due'}{x.amount != null && !b.hush && ', ' + b.usd(x.amount)}</span></span></button></li>)}
         {b.isPayday(sel) && <li className="row"><Tile is="payday" /><span className="what"><span className="n">Payday</span></span></li>}
         {MKT[sel] && <li className="row"><Tile is="market" /><span className="what"><span className="n">{MKT[sel]}</span></span></li>}

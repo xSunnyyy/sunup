@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useApp, type Dlg } from '../app'
+import { calm, useApp, useHue, type Dlg } from '../app'
 import { DAYS, LABEL } from '../logic/board'
 import { D, cap, clock, diff, fmt, pad, plus, span } from '../logic/dates'
 import { brief } from '../logic/links'
@@ -8,26 +8,37 @@ import { dropLater, dropOne, editLater, editOne } from '../logic/series'
 import { fits, nextOf } from '../logic/repeat'
 import { item, newId, setHide, useStore } from '../store'
 import { syncGoogle } from '../sync'
+import { Icon } from './Day'
 import { Linked } from './Named'
 import { Settings } from './Settings'
 
 export function Dialogs({ dlg }: { dlg: Dlg | null }) {
   const { open } = useApp(), ref = useRef<HTMLDialogElement>(null)
+  // What was open stays drawn while the panel slides away. Each opening starts afresh, even of the same thing.
+  const [kept, keep] = useState<{ d: Dlg; n: number } | null>(null)
+  if (dlg && dlg !== kept?.d) keep({ d: dlg, n: (kept?.n ?? 0) + 1 })
+  useEffect(() => {
+    if (dlg) return
+    const t = setTimeout(() => keep(null), calm() ? 0 : 260)
+    return () => clearTimeout(t)
+  }, [dlg])
   useEffect(() => {
     const el = ref.current!
     if (!dlg) el.close()
     else if (!el.open) el.showModal()
     else el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
   }, [dlg])
+  const is = kept?.d, side = is?.is === 'edit' || is?.is === 'peek' || is?.is === 'plan'
   const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', search: 'Search', cals: 'Calendars', settings: 'Settings' }[dlg.is]
   return (
-    <dialog id="ed" ref={ref} aria-label={label} onClose={() => open(null)}>
-      {dlg?.is === 'edit' && <Edit key={dlg.id ?? dlg.kind} {...dlg} />}
-      {dlg?.is === 'plan' && <Plan {...dlg} />}
-      {dlg?.is === 'peek' && <Peek id={dlg.id} />}
-      {dlg?.is === 'search' && <Search />}
-      {dlg?.is === 'cals' && <Cals />}
-      {dlg?.is === 'settings' && <Settings />}
+    <dialog id="ed" ref={ref} className={side ? 'slide' : undefined} aria-label={label} onClose={() => open(null)}
+      onClick={(e) => { if (is?.is === 'peek' && e.target === e.currentTarget) open(null) }}>
+      {is?.is === 'edit' && <Edit key={kept!.n} {...is} />}
+      {is?.is === 'plan' && <Plan key={kept!.n} {...is} />}
+      {is?.is === 'peek' && <Peek id={is.id} />}
+      {is?.is === 'search' && <Search key={kept!.n} />}
+      {is?.is === 'cals' && <Cals />}
+      {is?.is === 'settings' && <Settings />}
     </dialog>
   )
 }
@@ -158,20 +169,22 @@ function Plan({ from, to }: { from: number; to: number }) {
 const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined)
 
 function Peek({ id }: { id: string }) {
-  const { cal } = useStore(), e = cal.ev.find((x) => x.id === id)
+  const { cal } = useStore(), hue = useHue(), e = cal.ev.find((x) => x.id === id)
   if (!e) return <><p>This event is no longer on the calendar.</p><div className="act"><Close /></div></>
   const join = https(e.join), link = https(e.link), day = (s: string) => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' })
-  return <>
-    <h2><Linked name={e.name} /></h2>
-    <p style={{ margin: '6px 0' }}>{day(e.date)}{e.time != null ? `, ${clock(e.time)} to ${clock(e.time + (e.dur ?? 1))}` : `${e.last ? ' to ' + day(e.last) : ''}, all day`}</p>
-    {e.place && <p>{e.place}</p>}
-    <p className="q">From {cal.cals.find((c) => c.id === e.cal)?.name ?? 'Google Calendar'}</p>
-    <div className="act" style={{ marginTop: 14 }}>
+  return <div className="peek">
+    <div className="row"><span className={'tile event ' + hue(id)} aria-hidden="true"><Icon is={join ? 'call' : 'event'} /></span><h2><Linked name={e.name} /></h2></div>
+    <dl>
+      <dt>When</dt><dd>{day(e.date)}{e.time != null ? `, ${clock(e.time)} to ${clock(e.time + (e.dur ?? 1))}` : `${e.last ? ' to ' + day(e.last) : ''}, all day`}</dd>
+      {e.place && <><dt>Where</dt><dd>{e.place}</dd></>}
+      <dt>Calendar</dt><dd>From {cal.cals.find((c) => c.id === e.cal)?.name ?? 'Google Calendar'}</dd>
+    </dl>
+    <div className="act">
       {join && <a href={join} target="_blank" rel="noreferrer">Join the call</a>}
       {link && <a href={link} target="_blank" rel="noreferrer">Open in Google</a>}
       <Close />
     </div>
-  </>
+  </div>
 }
 
 function Cals() {

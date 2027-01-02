@@ -276,7 +276,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
     comingUp: (id: string) => { const b = [...bills, ...events].find((x) => x.id === id); return b?.repeat ? occ(b, T, plus(T, 400))[0] ?? occ(b, b.date, T).at(-1) ?? b.date : undefined },
     isPayday: (s: string) => !!payday && paidOn(payday, s),
     /** Untimed to-dos on a day. */
-    loose: (s: string) => taskRows.filter((t) => (t.date === s || (!!t.repeat && s > T && hits(t, s))) && !t.done && t.time == null).length,
+    loose: (s: string) => taskRows.filter((t) => (t.date === s || (!!t.repeat && s > T && hits(t, s))) && !t.done && t.time == null),
     homelab: homelab(),
     sample: rows.some((v) => v.sample) || !!G.sample || !!feeds.sample,
   }

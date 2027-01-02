@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useApp, useMedia } from '../app'
 import { connectBank, dropBank, syncCards, useMine, when } from '../cards'
-import { clock, fmt } from '../logic/dates'
+import { clock, fmt, plus } from '../logic/dates'
 import { catName, spend, type Card, type Span, type Tx } from '../logic/spend'
 import { newId, patch, useStore } from '../store'
+import { Icon } from './Day'
 import { Money } from './Money'
 
 type Sums = ReturnType<typeof spend>
@@ -20,30 +21,52 @@ const Row = ({ name, sub, children }: { name: ReactNode; sub?: ReactNode; childr
 
 export function Budget() {
   const { b } = useApp(), { cards, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState(''), [since, setSince] = useState<Span | ''>('')
-  useEffect(() => { void syncCards() }, [b.N, has, mine])
   const s = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), full = s.cards.length > 0
   return (
     <main id="tab-budget" className={full ? 'full' : undefined}>
-      <Money spent={full ? s.besides : null} bank={s.credit < s.cards.length ? { cash: s.cash, cards: s.toPay } : null} />
-      {full && <><div className="stack wide"><Pulse s={s} /><Months s={s} /></div><Cats s={s} cat={cat} pick={(c, span) => { setCat(c); setSince(c && span) }} /></>}
-      <div className="stack"><Goals />{full && <Limit s={s} />}</div>
-      {(has || mine) && <Cards s={s} mine={mine} />}
+      <div className="stack"><Money s={s} />{full && <Limit s={s} />}<Goals /></div>
+      {full ? <div className="rest">
+        <Pulse s={s} />
+        <Pace s={s} /><Months s={s} />
+        <Cats s={s} cat={cat} pick={(c, span) => { setCat(c); setSince(c && span) }} /><Cards s={s} mine={mine} />
+      </div> : (has || mine) && <Cards s={s} mine={mine} />}
       {full && <Recent s={s} cat={cat} setCat={setCat} since={since} setSince={setSince} />}
     </main>
   )
 }
 
+/** What is where, in the colors those things have everywhere else. */
 function Pulse({ s }: { s: Sums }) {
-  const { b: { usd, T, payday } } = useApp(), c = s.change
+  const { b: { usd, T, payday } } = useApp(), c = s.change, n = s.cards.length - s.credit, many = (k: number, w: string) => `${k} ${w}${k > 1 ? 's' : ''}`
+  const tile = (look: string, is: 'market' | 'payday' | 'bill' | 'event', name: string, sum: number, sub: string) => <li className={'stat ' + look}><span className="tl"><Icon is={is} />{name}</span><b>{usd(sum)}</b><small>{sub}</small></li>
   return (
-    <Pane id="pulse" label={fmt(T, { month: 'long' })}>
-      <p className="tot inset"><b>{usd(s.month)}</b>spent{c != null && <>, {c ? `${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than` : 'the same as'} this time last month</>}</p>
-      <ul>
-        <Row name={payday ? 'Since payday' : 'Last two weeks'} sub="Spent">{usd(s.pay)}</Row>
-        {s.top && <Row name="Biggest purchase" sub={s.top.name}>{usd(s.top.amount)}</Row>}
-        {s.credit > 0 && <Row name="Owed on cards" sub={`${s.credit} card${s.credit > 1 ? 's' : ''}`}>{usd(s.owed)}</Row>}
-        {s.credit < s.cards.length && <Row name="In checking" sub={`${s.cards.length - s.credit} account${s.cards.length - s.credit > 1 ? 's' : ''}`}>{usd(s.cash)}</Row>}
-      </ul>
+    <ul id="pulse" className="tiles" aria-label="Your money at a glance">
+      {tile('event', 'market', `Spent in ${fmt(T, { month: 'long' })}`, s.month, c == null ? 'so far' : c ? `${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than this time last month` : 'the same as this time last month')}
+      {tile('plain', 'event', 'Spent', s.pay, payday ? 'since payday' : 'in the last two weeks')}
+      {s.credit > 0 && tile('bill', 'payday', 'Owed on cards', s.owed, `on ${many(s.credit, 'card')}`)}
+      {n > 0 && tile('task', 'bill', 'In checking', s.cash, `in ${many(n, 'account')}`)}
+    </ul>
+  )
+}
+
+/** This month's running total against last month's, day by day. */
+function Pace({ s }: { s: Sums }) {
+  const { b: { usd, T, hush } } = useApp(), { now, was } = s.pace, top = Math.max(1, ...now, ...was), at = now.at(-1) ?? 0, then = was[Math.min(now.length, was.length) - 1]
+  const x = (i: number) => (i / 30) * 100, y = (n: number) => 100 - (Math.max(0, n) / top) * 94, line = (a: number[]) => a.map((n, i) => `${i ? 'L' : 'M'}${x(i)} ${y(n)}`).join('')
+  const name = fmt(T, { month: 'long' }), old = fmt(plus(T.slice(0, 8) + '01', -1), { month: 'long' })
+  return (
+    <Pane id="pace" label="Money going out">
+      <p className="q">{then != null ? `${usd(at)} by day ${now.length}. In ${old} it was ${usd(then)}.` : `${usd(at)} so far in ${name}.`}</p>
+      <div className="plot inset" aria-hidden="true">
+        <div>{!hush && [1, 0.5].map((k) => <span key={k} className="tick" style={{ top: `${y(top * k)}%` }}>{usd(Math.round(top * k))}</span>)}<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path className="grid2" d={`M0 ${y(top)}H100M0 ${y(top / 2)}H100M0 100H100`} />
+          {now.length > 1 && <path className="area" d={`${line(now)}V100H0Z`} />}
+          {was.length > 1 && <path className="was" d={line(was)} />}
+          {now.length > 1 && <path className="now" d={line(now)} />}
+        </svg><i style={{ left: `${x(now.length - 1)}%`, top: `${y(at)}%` }} /></div>
+        <p className="dom">{[1, 8, 15, 22, 29].map((d) => <span key={d} style={{ left: `${x(d - 1)}%` }}>{d}</span>)}</p>
+      </div>
+      <p className="parts"><span><i className="this" />{name}</span>{was.length > 0 && <span><i className="that" />{old}</span>}{s.top && <span className="q">Biggest purchase: {s.top.name}, {usd(s.top.amount)}</span>}</p>
     </Pane>
   )
 }
@@ -74,7 +97,7 @@ function Cats({ s, cat, pick }: { s: Sums; cat: string; pick: (c: string, span: 
       {all.length ? <>
         <div className="ring inset">
           <svg viewBox="0 0 42 42" aria-hidden="true">{parts.map((p, i) => { const el = <circle key={i} className={'c' + i} cx="21" cy="21" r="17" pathLength="100" strokeDasharray={`${Math.max(0.5, p.part * 100 - (parts.length > 1 ? 1.2 : 0))} 100`} strokeDashoffset={-at} />; at += p.part * 100; return el })}</svg>
-          <p className="tot"><b>{usd(Math.round(total * 100) / 100)}</b>Most of it: {catName(all[0]!.cat).toLowerCase()}, {Math.round(all[0]!.part * 100)}%</p>
+<p className="tot"><small>Spent</small><b>{usd(Math.round(total * 100) / 100)}</b></p>
         </div>
         <ul>{parts.map((p, i) => {
           const inside = <><i className={'c' + i} /><span>{p.cat == null ? 'Everything else' : catName(p.cat)}</span><b>{usd(Math.round(p.sum * 100) / 100)}</b><small>{Math.round(p.part * 100)}%</small></>
@@ -122,7 +145,7 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
           : k.bad === 'key' ? `${k.name} can’t be opened, because CARDS_KEY was changed in Vercel. Put the old one back.` : <>{k.name} didn’t answer. <button className="lk" onClick={() => void syncCards(true)}>Retry</button></>}</p>)}</div>
       {bad && <p role="alert">{bad}</p>}
       {card && <>
-        <div className="face dark"><span>{name}</span><b>{card.name}</b><p className="tot"><b>{usd(card.cash ?? card.owed)}</b>{card.cash != null ? 'in the account' : 'owed'}{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
+        <div className="face"><span>{name}</span><b>{card.name}</b><p className="tot"><b>{usd(card.cash ?? card.owed)}</b>{card.cash != null ? 'in the account' : 'owed'}{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
           {!!card.limit && !hush && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, (card.owed / card.limit) * 100))}%` }} /></span>}</div>
         {s.cards.length > 1 && <ul className="picks">{s.cards.map((c) => <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false) }}><span>{c.name}{c.cash != null && <small>Checking</small>}</span><b>{usd(c.cash ?? c.owed)}</b></button></li>)}</ul>}
         {card.due && <ul><Row name={card.late ? <span className="bad">Payment overdue</span> : 'Payment due'} sub={card.least != null && `At least ${usd(card.least)}`}>{rel(card.due)}</Row>{card.bill != null && <Row name="Last statement">{usd(card.bill)}</Row>}</ul>}
@@ -153,8 +176,9 @@ function Recent({ s, cat, setCat, since, setSince }: { s: Sums; cat: string; set
         <select aria-label="Time" value={since} onChange={(e) => setSince(e.target.value as Span | '')}><option value="">Any time</option>{(payday ? SPANS : SPANS.slice(1)).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         {s.cards.length > 1 && <select aria-label="Account" value={card} onChange={(e) => setCard(e.target.value)}><option value="">Every account</option>{s.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
       </div>
+      <p className="buy cols" aria-hidden="true"><span>Where</span><span className="col">Kind</span><span className="col">Account</span><span className="q">When</span><b>Amount</b></p>
       <ul ref={list}>{hits.slice(0, n).map((t) => (
-        <li key={t.id} className="buy"><span>{t.name}<small>{catName(t.cat)}, {names.get(t.card)}</small></span><span className="q">{t.wait ? 'Pending' : day(t)}</span><b>{t.amount < 0 ? '+' + usd(-t.amount) : usd(t.amount)}</b></li>
+        <li key={t.id} className="buy"><span>{t.name}<small>{catName(t.cat)}, {names.get(t.card)}</small></span><span className="col">{catName(t.cat)}</span><span className="col">{names.get(t.card)}</span><span className="q">{t.wait ? 'Pending' : day(t)}</span><b>{t.amount < 0 ? '+' + usd(-t.amount) : usd(t.amount)}</b></li>
       ))}</ul>
       {!hits.length && <p className="none">No purchases match.</p>}
       {hits.length > 8 && <p className="acts">

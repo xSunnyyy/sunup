@@ -3,6 +3,9 @@ import { useApp, type Tab } from '../app'
 import { fmt } from '../logic/dates'
 import { setMode, useStore } from '../store'
 import { Linked } from './Named'
+import { Sky } from './Sky'
+
+const Glyph = ({ d }: { d: string }) => <svg className="gl" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 
 export function Header({ tab }: { tab: Tab }) {
   const { b, small, open, toggle, findTime } = useApp(), { mode } = useStore()
@@ -15,19 +18,20 @@ export function Header({ tab }: { tab: Tab }) {
   return (
     <header>
       <div className="top">
-        <span><span id="date">{fmt(b.T, { weekday: small ? 'short' : 'long', month: 'long', day: 'numeric' })}</span> <span id="wx" className="q">{b.weather(b.T, true)}</span></span>
-        <nav className="tabs" aria-label="Pages"><a href="#today" aria-current={tab === 'today' ? 'page' : undefined}>Today</a><a href="#budget" aria-current={tab === 'budget' ? 'page' : undefined}>Budget</a></nav>
+        <span><span id="date"><span>{fmt(b.T, { weekday: small ? 'short' : 'long' })},</span> {fmt(b.T, { month: 'long', day: 'numeric' })}</span> <span id="wx" className="q">{b.weather(b.T, true)}</span></span>
+        <nav className="tabs" aria-label="Pages"><a href="#today" aria-current={tab === 'today' ? 'page' : undefined}><Glyph d="M4 10h16M8 3v4M16 3v4M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />Today</a><a href="#budget" aria-current={tab === 'budget' ? 'page' : undefined}><Glyph d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10v3M16 13.500v.1" />Budget</a></nav>
         <span className="tools">
-          <button className="lk" onClick={() => open({ is: 'search' })}>Search</button>
-          <button className="lk" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>{mode === 'dark' ? 'Day' : 'Night'}</button>
+          <button className="lk" onClick={() => open({ is: 'search' })}><Glyph d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.500 4.500" />Search</button>
+          <button className="lk" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}><Glyph d={mode === 'dark' ? 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M19 5l-1.400 1.400M6.400 17.600L5 19' : 'M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z'} />{mode === 'dark' ? 'Day' : 'Night'}</button>
           <button className="gear" aria-label="Settings" title="Settings" onClick={() => open({ is: 'settings' })}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" aria-hidden="true">
               <circle cx="12" cy="12" r="5.7" strokeWidth="3.6" />
               <path strokeWidth="4" d={[0, 45, 90, 135].map((a) => { const x = 10.6 * Math.cos(a * Math.PI / 180), y = 10.6 * Math.sin(a * Math.PI / 180); return `M${12 + x} ${12 + y}L${12 + x * 0.6} ${12 + y * 0.6}M${12 - x} ${12 - y}L${12 - x * 0.6} ${12 - y * 0.6}` }).join('')} />
-            </svg>
+            </svg><span className="wd">Settings</span>
           </button>
         </span>
       </div>
+      <Sky N={b.N} />
       <h1 id="say">{tab === 'budget' ? b.sayMoney() : b.say()}</h1>
       {x && tab === 'today' && (
         <div id="next">

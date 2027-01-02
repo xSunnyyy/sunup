@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ctx, useMedia, useTab, type App as AppCtx, type Dlg } from './app'
+import { syncCards, useMine } from './cards'
 import { attach } from './cloud'
 import { makeBoard } from './logic/board'
 import { clock, nowIn, rel } from './logic/dates'
@@ -14,6 +15,7 @@ import { Budget } from './ui/Budget'
 import { Month } from './ui/Month'
 import { Notes } from './ui/Notes'
 import { Status } from './ui/Status'
+import { Tiles } from './ui/Tiles'
 import { Todo } from './ui/Todo'
 
 function useNow(zone?: string) {
@@ -29,11 +31,12 @@ function useNow(zone?: string) {
 }
 
 export function App() {
-  const { items, cal, feeds, hide, prefs, conn, me } = useStore(), { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)'), phone = useMedia('(max-width:759px)')
+  const { items, cal, feeds, hide, prefs, conn, me, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)'), phone = useMedia('(max-width:759px)')
   const b = useMemo(() => makeBoard({ items, G: cal, feeds, hide, T, N, hush: prefs.hush }), [items, cal, feeds, hide, T, N, prefs.hush])
   // The clock ticks each minute; each of these decides for itself whether it is time.
   useEffect(() => { void syncWeather(); void syncGoogle(); void syncHomelab() }, [N, prefs.place, conn])
   useEffect(() => void attach(), [N, me?.uid])
+  useEffect(() => { void syncCards() }, [N, has, mine])
   // Null means "today", so an open page moves on by itself at midnight.
   const [day, setDay] = useState<string | null>(null)
   const [dlg, open] = useState<Dlg | null>(null)
@@ -102,10 +105,11 @@ export function App() {
       <Header tab={tab} />
       <Dump />
       <Status />
-      {tab === 'budget' ? <Budget /> : <main>
+      {tab === 'budget' ? <Budget /> : <main id="tab-today">
+        <Tiles />
         {phone ? <><Month /><Day /><Todo /><Notes /></> : <>
-          <div><Month /><Notes /></div>
-          <div><Day /><Todo /></div>
+          <Month />
+          <div className="side"><Day /><Todo /><Notes /></div>
         </>}
       </main>}
       <Dialogs dlg={dlg} />

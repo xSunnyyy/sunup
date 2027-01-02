@@ -10,7 +10,7 @@ A private, single-user morning page. The spec is `docs/SPEC.md`. The prototype, 
 - The Google Calendar address and key go to the account only when someone ticks the box for it in Settings. It is off until then.
 - Google Calendar works without an account: the page asks an Apps Script web app (`apps-script/`) directly, with a key typed into Settings on each device, or on one when the box above is ticked. Reading only, by choice. Do not add calendar writing.
 - Outlook and other calendars come in as `.ics` files added by hand in Settings. `src/logic/ics.ts` reads them.
-- The look is Sunny's own redesign, not the prototype's: two tabs. **Today** is a month calendar with notes under it, and the picked day's schedule with to-dos under that. **Budget** (`#budget`) has the bills, savings goals and cards. The line across the top, the week list and the line to payday are gone.
+- The look is Sunny's own redesign, not the prototype's: two tabs, in a menu down the side on a wide screen. **Today** has four tiles across the top, then the calendar as a day, a week (three days on a phone) or a month, with the picked day, to-dos and notes beside it. What is opened from the page slides in over that side. **Budget** (`#budget`) has the bills, savings goals and cards. The line across the top, the week list and the line to payday are gone.
 - The brain dump, the sentence, Do next, notes and search stay as they were.
 - **Credit cards and checking accounts come from Plaid**, read only, and only for the one person named in `CARDS_OWNER`. `api/cards.ts` keeps nothing: it locks a bank's access token with `CARDS_KEY` and the board stores the locked text, which syncs. Balances and purchases stay on each device, never in Firestore or a backup. The board's big number is what is in checking now, less bills still due and what went on credit cards since payday. With no checking account connected it is the paycheck less bills and everything spent since payday. The monthly limit leaves bills out. A purchase pays a bill when the amount is the same, or the name fits and the amount is close (`pays` in `spend.ts`). No paying, transfers or card numbers, not even the last four digits. Plaid's free plan has 10 connections for good, so test with `PLAID_ENV=sandbox`.
 - The time zone is a setting, and the device's own until one is picked. The spec's fixed New York zone is gone.
@@ -31,7 +31,7 @@ Vite, React, TypeScript strict, plain CSS. Vitest for logic, Playwright for a fe
 - `src/styles.css` minifying is off on purpose, see `vite.config.ts`.
 
 ## Hard rules
-- Colors: `#0C1519`, `#162127`, `#3A3534`, `#724B39`, `#CF9D7B`, and creams mixed from the last. Do not add another hue. Brass marks "now" and the picked day; a coffee label is a problem, and says so in words.
+- Colors are the named ones at the top of `src/styles.css`: slate blues, with one color per kind of thing. Orange is only what is yours, what is picked, and now. Green is a to-do and violet a bill; an event takes its calendar's color, blue first. A red label is a problem, and says so in words. Do not add another hue.
 - Never use color as the only signal. Pair it with words or position.
 - Save typed text before anything else can fail. An unfinished draft survives a reload.
 - Stay on Firebase's free Spark plan. No Cloud Functions. Say so before anything needs billing.

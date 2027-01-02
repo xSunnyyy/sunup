@@ -55,6 +55,7 @@ export function spend(feeds: Feed[], T: string, payStart: string | null, bills: 
     }
     return sum(from, T, mine.filter((t) => !paid.has(t)))
   }
+  const run = (m: string, days: number) => Array.from({ length: days }, (_, i) => sum(m + '-01', `${m}-${pad(i + 1)}`))
   const owed = cents(cards.reduce((n, c) => n + c.owed, 0)), end = plus(month(-1) + '-01', -1)
   return {
     cards, tx, starts, owed, month: now, pay: sum(starts.pay, T),
@@ -65,7 +66,16 @@ export function spend(feeds: Feed[], T: string, payStart: string | null, bills: 
     top: real.filter((t) => t.on >= first).sort((a, b) => b.amount - a.amount)[0], cats, sum,
     /** Oldest first. None from before the bank's records begin. */
     months: [7, 6, 5, 4, 3, 2, 1, 0].map(month).filter((m) => m >= oldest.slice(0, 7)).map((m) => ({ m, sum: sum(m + '-01', m + '-31') })),
+    /** The running total on each day of this month so far, and of all of last month. */
+    pace: { now: run(month(0), +T.slice(8)), was: oldest <= before + '-31' ? run(before, +last.slice(8)) : [] },
     /** Days to the end of the month, today counted. */
     daysLeft: diff(end, T) + 1,
   }
+}
+
+/** What can still be spent before payday. With a checking account it starts from what is in it now, and the cards still
+ * have to be paid out of that; without one, from the paycheck typed in. `bought` is what has been spent or put on cards. */
+export function leftOver(m: { sum: number; left: number | null }, s: ReturnType<typeof spend>) {
+  const bank = s.credit < s.cards.length, bought = bank ? s.toPay : s.cards.length ? s.besides : null, start = bank ? s.cash - m.sum : m.left
+  return { bank, bought, left: start == null ? null : cents(start - (bought ?? 0)) }
 }

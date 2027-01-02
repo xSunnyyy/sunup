@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useSyncExternalStore } from 'react'
 import type { Board } from './logic/board'
 import type { Item, Kind } from './logic/types'
+import { useStore } from './store'
 
 export type Dlg =
   | { is: 'edit'; id: string | null; kind: Kind; at?: number; on?: string }
@@ -32,6 +33,11 @@ export const useApp = () => useContext(Ctx)!
 export function useMedia(q: string) {
   const [m] = useState(() => matchMedia(q))
   return useSyncExternalStore((f) => { m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, () => m.matches)
+}
+/** Which color an event takes: its calendar's. Events typed on the board share the first calendar's. */
+export function useHue() {
+  const { cal } = useStore(), of = new Map(cal.ev.map((e) => [e.id, cal.cals.findIndex((c) => c.id === e.cal)]))
+  return (id: string) => 'hue' + (Math.max(0, of.get(id) ?? 0) % 4)
 }
 export type Tab = 'today' | 'budget'
 /** Which page is showing. It is in the address, so Back and a reload keep it. */
