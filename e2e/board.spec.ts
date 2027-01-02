@@ -699,3 +699,22 @@ test('without checking, what is left comes from the paycheck', async ({ page }) 
   // The $60 purchase is the $60 bill, so it comes out once.
   await expect(page.locator('#money .tot')).toHaveText('$930left after bills and spending, until payday on Friday, Jan 1')
 })
+
+test('a long list of purchases opens and closes again', async ({ page }) => {
+  await page.addInitScript((d) => { for (const k in d) localStorage['mb-' + k] ??= JSON.stringify(d[k as never]) }, {
+    items: {}, banks: { one: { name: 'First Bank', sealed: 'x' } },
+    cards: { one: { at: Date.parse('2026-12-25T15:00:00Z'), cards: [{ id: 'a', name: 'Everyday', owed: 70, limit: null, free: null, due: null, least: null, bill: null, late: false }], tx: Array.from({ length: 40 }, (_, i) => shop('' + i, 'a', 'Shop ' + i, '2026-12-20', 1, 'TRAVEL')) } },
+  })
+  await start(page)
+  await tab(page, 'Budget')
+  const buys = page.locator('#recent .buy'), less = page.getByRole('button', { name: 'Show less' }), more = page.getByRole('button', { name: 'Show more' })
+  await expect(less).toHaveCount(0)
+  await more.click()
+  await expect(buys).toHaveCount(33)
+  await more.click()
+  await expect(buys).toHaveCount(40)
+  await expect(more).toHaveCount(0)
+  await less.click()
+  await expect(buys).toHaveCount(8)
+  await expect(page.locator('#recent')).toBeInViewport()
+})

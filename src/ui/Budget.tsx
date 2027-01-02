@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useApp, useMedia } from '../app'
 import { connectBank, dropBank, syncCards, useMine, when } from '../cards'
 import { clock, fmt } from '../logic/dates'
@@ -156,7 +157,10 @@ function Recent({ s, cat, setCat, since, setSince }: { s: Sums; cat: string; set
         <li key={t.id} className="buy"><span>{t.name}<small>{catName(t.cat)}, {names.get(t.card)}</small></span><span className="q">{t.wait ? 'Pending' : day(t)}</span><b>{t.amount < 0 ? '+' + usd(-t.amount) : usd(t.amount)}</b></li>
       ))}</ul>
       {!hits.length && <p className="none">No purchases match.</p>}
-      {hits.length > n && <button className="lk" onClick={() => setN(n + 25)}>Show more</button>}
+      {hits.length > 8 && <p className="acts">
+        {hits.length > n && <button className="lk" onClick={() => setN(n + 25)}>Show more</button>}
+        {n > 8 && <button className="lk" onClick={() => { flushSync(() => setN(8)); list.current?.closest('section')?.scrollIntoView({ block: 'nearest' }) }}>Show less</button>}
+      </p>}
     </Pane>
   )
 }
