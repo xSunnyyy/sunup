@@ -26,6 +26,7 @@ export function sample(T: string): { items: Items; gcal: GCal; feeds: Feeds } {
   add({ kind: 'note', name: 'Idea: use the old iPad as a desk display for this page' })
   add({ kind: 'goal', name: 'Emergency fund', amount: 5000, saved: 1850 })
   add({ kind: 'goal', name: 'New bike', amount: 800, saved: 620 })
+  for (const [name, url] of [['YouTube', 'https://www.youtube.com/'], ['GitHub', 'https://github.com/'], ['Gmail', 'https://mail.google.com/'], ['Drive', 'https://drive.google.com/'], ['Reddit', 'https://www.reddit.com/']]) add({ kind: 'link', name: name!, url })
   return {
     items,
     gcal: {

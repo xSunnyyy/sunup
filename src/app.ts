@@ -7,6 +7,7 @@ export type Dlg =
   | { is: 'edit'; id: string | null; kind: Kind; at?: number; on?: string }
   | { is: 'plan'; from: number; to: number }
   | { is: 'peek'; id: string }
+  | { is: 'day' }
   | { is: 'search' }
   | { is: 'cals' }
   | { is: 'settings' }
@@ -39,12 +40,7 @@ export function useHue() {
   const { cal } = useStore(), of = new Map(cal.ev.map((e) => [e.id, cal.cals.findIndex((c) => c.id === e.cal)]))
   return (id: string) => 'hue' + (Math.max(0, of.get(id) ?? 0) % 4)
 }
-export type Tab = 'today' | 'budget'
+export type Tab = 'home' | 'today' | 'budget'
 /** Which page is showing. It is in the address, so Back and a reload keep it. */
-export const useTab = (): Tab => useSyncExternalStore((f) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, () => (location.hash === '#budget' ? 'budget' : 'today'))
+export const useTab = (): Tab => useSyncExternalStore((f) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, () => (location.hash === '#budget' ? 'budget' : location.hash === '#today' ? 'today' : 'home'))
 export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
-/** Brings the schedule into view when a day was picked and it is off the screen. */
-export function scrollToDay() {
-  const el = document.getElementById('day')!, r = el.getBoundingClientRect()
-  if (r.top < 0 || r.top > innerHeight * 0.7) el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })
-}

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readBackup, writeBackup } from './backup'
+import { readBackup, readItem, writeBackup } from './backup'
 import { parse } from './parse'
 import type { Items } from './types'
 
@@ -25,4 +25,10 @@ it('skips broken items and refuses other files', () => {
   expect(readBackup('{"items":{"a":{"kind":"event","name":"n","date":"2026-12-25","repeat":"days","days":[9,"x"]}}}').items.a).not.toHaveProperty('repeat')
   expect(r.items.ok).toEqual({ kind: 'note', name: 'n' })
   for (const bad of ['', 'hello', '[]', '5', '{}', '{"name":"package","version":"1"}']) expect(() => readBackup(bad)).toThrow()
+})
+
+it('a link is kept only with an https address', () => {
+  const of = (url: unknown) => readItem({ kind: 'link', name: 'Seeds', url })
+  expect(of('https://seeds.example.com/a')?.url).toBe('https://seeds.example.com/a')
+  for (const bad of ['javascript:alert(1)', 'http://seeds.example.com', 'seeds', undefined, 7]) expect(of(bad)).toBeNull()
 })

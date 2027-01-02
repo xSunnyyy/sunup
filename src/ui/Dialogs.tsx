@@ -5,14 +5,18 @@ import { D, cap, clock, diff, fmt, pad, plus, span } from '../logic/dates'
 import { brief } from '../logic/links'
 import type { Item, Kind, Repeat } from '../logic/types'
 import { dropLater, dropOne, editLater, editOne } from '../logic/series'
+import { site } from '../logic/backup'
 import { fits, nextOf } from '../logic/repeat'
 import { item, newId, setHide, useStore } from '../store'
 import { syncGoogle } from '../sync'
-import { Icon } from './Day'
+import { Day, Icon } from './Day'
 import { Linked } from './Named'
 import { Settings } from './Settings'
 
-export function Dialogs({ dlg }: { dlg: Dlg | null }) {
+/** What slides in from the side. The rest opens in the middle. */
+export const SIDE: Dlg['is'][] = ['edit', 'peek', 'plan', 'day']
+
+export function Dialogs({ dlg, beside }: { dlg: Dlg | null; beside: boolean }) {
   const { open } = useApp(), ref = useRef<HTMLDialogElement>(null)
   // What was open stays drawn while the panel slides away. Each opening starts afresh, even of the same thing.
   const [kept, keep] = useState<{ d: Dlg; n: number } | null>(null)
@@ -24,18 +28,33 @@ export function Dialogs({ dlg }: { dlg: Dlg | null }) {
   }, [dlg])
   useEffect(() => {
     const el = ref.current!
-    if (!dlg) el.close()
-    else if (!el.open) el.showModal()
-    else el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
-  }, [dlg])
-  const is = kept?.d, side = is?.is === 'edit' || is?.is === 'peek' || is?.is === 'plan'
-  const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', search: 'Search', cals: 'Calendars', settings: 'Settings' }[dlg.is]
+    if (!dlg) return el.close()
+    const free = beside && SIDE.includes(dlg.is)
+    if (el.open && el.matches(':modal') === free) el.close()
+    if (!el.open) { 
+      const was = document.activeElement as HTMLElement | null
+      if (!free) el.showModal()
+      // A day opened beside the calendar leaves the arrow keys with the calendar, and the panel follows.
+      else { el.show(); if (dlg.is === 'day') was?.focus({ preventScroll: true }) }
+    }
+    else if (dlg.is !== 'day' || !free) el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
+  }, [dlg, beside])
+  // The browser closes only a dialog that covers the page on Escape.
+  useEffect(() => {
+    if (!dlg || !beside) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) open(null) }
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [dlg, beside, open])
+  const is = kept?.d, side = !!is && SIDE.includes(is.is)
+  const label = !dlg ? undefined : dlg.is === 'edit' ? (dlg.id ? 'Edit' : 'Add') : { plan: 'Plan free time', peek: 'Event', day: 'The day', search: 'Search', cals: 'Calendars', settings: 'Settings' }[dlg.is]
   return (
-    <dialog id="ed" ref={ref} className={side ? 'slide' : undefined} aria-label={label} onClose={() => open(null)}
-      onClick={(e) => { if (is?.is === 'peek' && e.target === e.currentTarget) open(null) }}>
+    <dialog id="ed" ref={ref} className={side ? 'slide' : undefined} aria-label={label} onClose={() => { if (!ref.current!.open) open(null) }}
+      onClick={(e) => { if ((is?.is === 'peek' || is?.is === 'day') && e.target === e.currentTarget) open(null) }}>
       {is?.is === 'edit' && <Edit key={kept!.n} {...is} />}
       {is?.is === 'plan' && <Plan key={kept!.n} {...is} />}
       {is?.is === 'peek' && <Peek id={is.id} />}
+      {is?.is === 'day' && <><Day /><div className="act"><Close /></div></>}
       {is?.is === 'search' && <Search key={kept!.n} />}
       {is?.is === 'cals' && <Cals />}
       {is?.is === 'settings' && <Settings />}
@@ -50,7 +69,7 @@ export const Close = ({ children = 'Close' }: { children?: string }) => {
 export const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) => <label className={wide ? 'w' : undefined}>{label}{children}</label>
 
 const REPEATS: [Repeat, string][] = [['', 'Never'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['days', 'Certain days'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['semimonthly', '15th and last day'], ['monthly', 'Every month'], ['yearly', 'Every year']]
-const NAME: Record<Kind, string> = { event: 'event', task: 'task', bill: 'bill', note: 'note', payday: 'payday', goal: 'savings goal' }
+const NAME: Record<Kind, string> = { event: 'event', task: 'task', bill: 'bill', note: 'note', payday: 'payday', goal: 'savings goal', link: 'link' }
 const hm = (h?: number | null) => { if (h == null) return ''; const m = Math.round(h * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60) }
 
 function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: number; on?: string }) {
@@ -60,9 +79,10 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
   // One date of a repeating bill or event. Saving or deleting it asks how far the change goes.
   const due = (k === 'bill' || k === 'event') && old?.repeat ? on : undefined
   const [days, setDays] = useState(old?.repeat === 'days' ? old.days ?? [] : null)
+  const [bad, setBad] = useState(false)
   const [ask, setAsk] = useState<Item | 'delete' | null>(null)
-  const v: Item = old ? { ...old, date: due ?? old.date, last: due && old.last ? plus(old.last, diff(due, old.date!)) : old.last } : k === 'goal' ? { kind: k, name: '' } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
-  const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday' || k === 'goal', dated = k !== 'note' && k !== 'goal'
+  const v: Item = old ? { ...old, date: due ?? old.date, last: due && old.last ? plus(old.last, diff(due, old.date!)) : old.last } : k === 'goal' || k === 'link' ? { kind: k, name: '' } : { kind: k, name: '', date: k === 'event' ? sel : b.T, time: at ?? null, dur: k === 'task' ? 0.5 : 1, repeat: k === 'bill' ? 'monthly' : k === 'payday' ? 'biweekly' : '' }
+  const dur = v.dur || (k === 'task' ? 0.5 : 1), timed = k === 'event' || k === 'task', cash = k === 'bill' || k === 'payday' || k === 'goal', dated = k !== 'note' && k !== 'goal' && k !== 'link'
 
   function finish(x: Item | 'delete', all: boolean) {
     const args = [id!, old!, due!] as const, y = newId()
@@ -76,8 +96,10 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
     const form = e.currentTarget, data = new FormData(form), get = (n: string) => (data.has(n) ? String(data.get(n)) : undefined)
     const name = k === 'payday' ? 'Payday' : get('name')!.trim()
     if (!name) return form.querySelector<HTMLElement>('[name=name]')!.focus()
+    const url = k === 'link' ? site(/^[a-z]+:/i.test(get('url')!.trim()) ? get('url')!.trim() : 'https://' + get('url')!.trim()) : undefined
+    if (k === 'link' && !url) { setBad(true); return form.querySelector<HTMLElement>('[name=url]')!.focus() }
     const { sample: _, ...kept } = old ?? { at: Date.now() }
-    const x: Item = { ...kept, kind: (get('kind') as Kind | undefined) ?? k, name }
+    const x: Item = { ...kept, kind: (get('kind') as Kind | undefined) ?? k, name, ...(url && { url }) }
     if (dated) {
       const date = x.date = get('date')!
       x.repeat = get('repeat') as Repeat
@@ -123,6 +145,7 @@ function Edit({ id, kind: k, at, on }: { id: string | null; kind: Kind; at?: num
       <h2 className="w">{id ? 'Edit' : 'Add'} {NAME[k]}</h2>
       {k === 'note' && <Field label="Note" wide><textarea name="name" rows={6} defaultValue={v.name} /></Field>}
       {k !== 'note' && k !== 'payday' && <Field label="Name" wide><input name="name" defaultValue={v.name} autoComplete="off" /></Field>}
+      {k === 'link' && <><Field label="Address" wide><input name="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="example.com" defaultValue={v.url} autoComplete="off" /></Field>{bad && <p className="w" role="alert">That isn’t a web address. It should look like example.com, and start with https if anything.</p>}</>}
       {id && (k === 'task' || k === 'note') && <Field label="Kind" wide={k === 'note'}><select name="kind" defaultValue={k}><option value="task">To do</option><option value="note">Note</option></select></Field>}
       {dated && <Field label={k === 'bill' ? 'Due' : k === 'payday' ? 'Next payday' : 'Date'}><input type="date" name="date" defaultValue={v.date || b.T} required /></Field>}
       {k === 'event' && v.last && <Field label="Last day"><input type="date" name="last" defaultValue={v.last} required /></Field>}
@@ -169,7 +192,7 @@ function Plan({ from, to }: { from: number; to: number }) {
 const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined)
 
 function Peek({ id }: { id: string }) {
-  const { cal } = useStore(), hue = useHue(), e = cal.ev.find((x) => x.id === id)
+  const { show, open } = useApp(), { cal } = useStore(), hue = useHue(), e = cal.ev.find((x) => x.id === id)
   if (!e) return <><p>This event is no longer on the calendar.</p><div className="act"><Close /></div></>
   const join = https(e.join), link = https(e.link), day = (s: string) => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' })
   return <div className="peek">
@@ -181,6 +204,7 @@ function Peek({ id }: { id: string }) {
     </dl>
     <div className="act">
       {join && <a href={join} target="_blank" rel="noreferrer">Join the call</a>}
+      <button className="lk" onClick={() => { show(e.date); open({ is: 'day' }) }}>See the whole day</button>
       {link && <a href={link} target="_blank" rel="noreferrer">Open in Google</a>}
       <Close />
     </div>

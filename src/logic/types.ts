@@ -1,4 +1,4 @@
-export type Kind = 'event' | 'task' | 'bill' | 'payday' | 'note' | 'goal'
+export type Kind = 'event' | 'task' | 'bill' | 'payday' | 'note' | 'goal' | 'link'
 export type Repeat = '' | 'daily' | 'weekdays' | 'days' | 'weekly' | 'biweekly' | 'semimonthly' | 'monthly' | 'yearly'
 
 /** Field names are the prototype's, so its data imports unchanged. */
@@ -26,6 +26,8 @@ export interface Item {
   /** Goal: what has been put aside. */
   saved?: number
   auto?: boolean
+  /** Link: where it goes. Always https. */
+  url?: string
   /** Due date -> the day it was marked paid. */
   paid?: Record<string, string>
   /** Repeating bill or event: dates taken out of the series, and the last day it runs. */

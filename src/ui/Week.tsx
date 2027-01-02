@@ -8,7 +8,7 @@ import { Icon } from './Day'
 import { Sign, useDays } from './Month'
 
 /** The hours of a few days, with everything at its time. `days` are the columns, `strip` the days across the top. */
-export function Week({ days, strip, onKey }: { days: string[]; strip: string[]; onKey: (e: KeyboardEvent, s: string) => void }) {
+export function Week({ days, strip, pick, onKey }: { days: string[]; strip: string[]; pick: (s: string) => void; onKey: (e: KeyboardEvent, s: string) => void }) {
   const { b, sel, show, open, openId } = useApp(), { cal } = useStore(), hue = useHue(), look = useDays(), { T, N } = b, one = days.length === 1
   const calls = new Set(cal.ev.filter((e) => e.join).map((e) => e.id)), all = days.map((s) => ({ s, ev: b.timed(s) })), now = days.includes(T)
   const lo = Math.floor(Math.min(7, now ? N : 7, ...all.flatMap((d) => d.ev.map((e) => e.time)))), hi = Math.min(24, Math.ceil(Math.max(20, now ? N + 0.5 : 0, ...all.flatMap((d) => d.ev.map((e) => e.time + e.dur)))))
@@ -23,13 +23,13 @@ export function Week({ days, strip, onKey }: { days: string[]; strip: string[]; 
     <div id="week" className={one ? 'one' : undefined} style={{ '--n': days.length, '--of': strip.length } as object}>
       <div className="strip">{strip.map((s) => {
         const { says, signs } = look(s)
-        return <button key={s} aria-label={says} aria-pressed={s === sel} aria-current={s === T ? 'date' : undefined} tabIndex={s === sel ? 0 : -1} onKeyDown={(e) => onKey(e, s)} onClick={() => show(s)}>
+        return <button key={s} aria-label={says} aria-pressed={s === sel} aria-current={s === T ? 'date' : undefined} tabIndex={s === sel ? 0 : -1} onKeyDown={(e) => onKey(e, s)} onClick={() => pick(s)}>
           {fmt(s, { weekday: 'short' })}<b>{D(s).getUTCDate()}</b><i aria-hidden="true">{signs.map((k) => <Sign key={k} is={k} />)}</i></button>
       })}</div>
       <div className="whole">{days.map((s) => {
         const { loose, bills } = look(s), rows = [...b.whole(s).map((e) => ({ k: 'event' as const, id: e.id, name: e.name, on: e.on })), ...bills.map((x) => ({ k: 'bill' as const, id: x.id, name: x.name, on: s })), ...loose.map((t) => ({ k: 'task' as const, id: t.id, name: t.name, on: s }))], most = one ? 8 : 3, some = rows.slice(0, rows.length > most ? most - 1 : most)
         return <div key={s}>{some.map((x) => <button key={x.k + x.id} className={`chip ${x.k} ${x.k === 'event' ? hue(x.id) : ''}`} data-ed={x.id} title={brief(x.name)} onClick={() => openId(x.id, x.on)}><Sign is={x.k} /><q>{brief(x.name)}</q></button>)}
-          {rows.length > some.length && <button className="chip more" aria-label={`${rows.length - some.length} more on ${fmt(s, { weekday: 'long' })}`} onClick={() => show(s)}>{rows.length - some.length} more</button>}</div>
+          {rows.length > some.length && <button className="chip more" aria-label={`${rows.length - some.length} more on ${fmt(s, { weekday: 'long' })}`} onClick={() => pick(s)}>{rows.length - some.length} more</button>}</div>
       })}</div>
       <div className="hours" style={{ minHeight: (hi - lo) * 54 }}>
         {hours.map((h) => <span key={h} className="hr" style={{ top: y(h) }} aria-hidden="true">{h < hi && !(now && N - h > -0.3 && N - h < 0.65) && clock(h % 24)}</span>)}

@@ -10,7 +10,7 @@ const start = async (page: Page, empty = false, at = '2026-12-25T15:20:00Z') => 
 }
 // Node's, which has no types here.
 declare const Buffer: { from(s: string): never }
-const tab = (p: Page, name: 'Today' | 'Budget') => p.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name }).click()
+const tab = (p: Page, name: 'Home' | 'Today' | 'Budget') => p.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name }).click()
 const box = (p: Page) => p.getByRole('textbox', { name: 'Brain dump' })
 const errors: string[] = []
 test.beforeEach(({ page }) => { errors.length = 0; page.on('pageerror', (e) => errors.push(e.message)) })
@@ -127,10 +127,12 @@ test('searches everything and opens the result', async ({ page }) => {
 
 test('hides a calendar and remembers it', async ({ page }) => {
   await start(page)
+  await tab(page, 'Today')
   await page.getByRole('button', { name: 'Calendars', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Family' }).uncheck()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.reload()
+  await tab(page, 'Home')
   await expect(page.locator('#day')).not.toContainText('Anna birthday')
   await expect(page.locator('#line')).toContainText('Airport pickup')
 })
@@ -288,7 +290,7 @@ test('saves a backup and restores it on another device', async ({ page, browser 
   await tab(other, 'Budget')
   await expect(other.locator('#money')).toContainText('$1,500')
   await expect(other.locator('#goals')).not.toContainText('New bike')
-  await tab(other, 'Today')
+  await tab(other, 'Home')
   await expect(other.locator('#todo')).not.toContainText('Charge the camera')
   await other.getByRole('button', { name: 'Undo' }).click()
   await expect(other.locator('#todo')).toContainText('Charge the camera')
@@ -509,19 +511,23 @@ test('adds an Outlook file, updates it, and takes it away', async ({ page }) => 
   await expect(page.locator('#toast')).toContainText('Updated Work')
   await expect(line).toHaveCount(1)
   await expect(line).toContainText('Review')
+  await tab(page, 'Today')
   await page.getByRole('button', { name: 'Calendars', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Work' }).uncheck()
-  await expect(line).toHaveCount(0)
+  await expect(page.locator('#month')).not.toContainText('Review')
   await page.getByRole('checkbox', { name: 'Work' }).check()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await tab(page, 'Home')
+  await expect(line).toHaveCount(1)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Remove Work' }).click()
   await expect(line).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(line).toHaveCount(1)
 })
-test('the calendar marks busy days, picks one, and leafs through months', async ({ page }) => {
+test('the calendar marks busy days, picks one, and leafs through months', async ({ page }, info) => {
   await start(page, true)
+  await tab(page, 'Today')
   await box(page).fill('brunch tomorrow 9am\nplanning meeting tomorrow 10am\nrent $900 dec 27\nbuy lamp dec 28')
   await box(page).press('Enter')
   const day = (name: RegExp) => page.locator('#month').getByRole('button', { name })
@@ -531,14 +537,17 @@ test('the calendar marks busy days, picks one, and leafs through months', async 
   await day(/^Saturday, December 26, 2 events$/).click()
   await expect(page.locator('#day h2')).toHaveText('Saturday, December 26')
   await expect(page.locator('#line .ev')).toHaveCount(2)
+  const phone = info.project.name === 'phone'
+  // On a phone the day covers the calendar. Beside it, the day follows the arrow keys.
+  if (phone) await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowDown')
-  await expect(page.locator('#day h2')).toHaveText('Saturday, January 2')
+  if (!phone) await expect(page.locator('#day h2')).toHaveText('Saturday, January 2')
   await expect(page.locator('#month h2')).toHaveText('January 2027')
   await expect(day(/^Saturday, January 2$/)).toBeFocused()
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.locator('#month h2')).toHaveText('February 2027')
-  await expect(page.locator('#day h2')).toHaveText('Saturday, January 2')
-  await page.getByRole('button', { name: 'Back to today' }).click()
+  if (phone) await page.locator('#month').getByRole('button', { name: 'Today', exact: true }).click()
+  else await page.getByRole('button', { name: 'Back to today' }).click()
   await expect(page.locator('#month h2')).toHaveText('December 2026')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
@@ -547,6 +556,7 @@ test('the calendar marks paydays, market days and bad weather, and says what eac
     localStorage['mb-feeds'] = JSON.stringify({ weather: { at: 1798212000000, zone: 'America/New_York', hours: {}, days: { '2026-12-26': { hi: 50, lo: 44, p: 10, gust: 5 }, '2026-12-28': { hi: 50, lo: 44, p: 90, gust: 5, type: 'rain' } } } })
   })
   await start(page, true)
+  await tab(page, 'Today')
   await box(page).fill('payday $2400 dec 31 every 2 weeks')
   await box(page).press('Enter')
   const day = (name: RegExp) => page.locator('#month').getByRole('button', { name }), key = page.locator('#key')
@@ -561,6 +571,7 @@ test('the calendar marks paydays, market days and bad weather, and says what eac
   await expect(key).not.toContainText('Bad weather')
 })
 test('shows a day’s weather under its date', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // Measured once it has stopped moving.
   await page.addInitScript(() => {
     localStorage['mb-items'] = '{}'
     const p = Array(24).fill(0).map((_, i) => (i === 9 ? 90 : 0)), day = '2026-12-26'
@@ -570,6 +581,7 @@ test('shows a day’s weather under its date', async ({ page }) => {
   await expect(page.locator('#sky')).toHaveCount(0)
   await box(page).fill('demo tomorrow 9:30am for 30 min')
   await box(page).press('Enter')
+  await tab(page, 'Today')
   await page.locator('#month').getByRole('button', { name: /^Saturday, December 26/ }).click()
   await expect(page.locator('#sky')).toContainText('50° / 44°')
   await expect(page.locator('#sky')).toContainText('during Demo')
@@ -632,7 +644,7 @@ test('a savings goal can be added, topped up and undone', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(goals).toContainText('$300 to go')
   await page.goBack()
-  await expect(page.locator('#month')).toBeVisible()
+  await expect(page.locator('#todo')).toBeVisible()
   await expect(page.locator('#root')).not.toContainText('New desk')
 })
 const shop = (id: string, card: string, name: string, on: string, amount: number, cat: string) => ({ id, card, name, on, amount, cat })
@@ -723,6 +735,7 @@ test('a long list of purchases opens and closes again', async ({ page }) => {
 test('the calendar shows a day, a few days or the month, and remembers which', async ({ page }, info) => {
   const phone = info.project.name === 'phone'
   await start(page)
+  await tab(page, 'Today')
   const cal = page.locator('#month'), view = (name: string) => cal.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true })
   await view(phone ? '3 days' : 'Week').click()
   await expect(cal.locator('.col')).toHaveCount(phone ? 3 : 7)
@@ -746,13 +759,55 @@ test('the calendar shows a day, a few days or the month, and remembers which', a
   expect(errors).toEqual([])
 })
 
-test('an event slides in from the side, and goes when the page behind it is pressed', async ({ page }) => {
+test('an event or a day opens beside the calendar, which makes room for it', async ({ page }, info) => {
+  const phone = info.project.name === 'phone'
   await page.addInitScript(() => { localStorage['mb-view'] = '"day"' })
   await start(page)
-  await page.locator('.block', { hasText: 'Airport pickup' }).click()
-  const panel = page.getByRole('dialog')
+  await tab(page, 'Today')
+  const panel = page.getByRole('dialog'), cal = page.locator('#month'), box = async () => (await cal.boundingBox())!, wide = (await box()).width
+  await cal.locator('.block', { hasText: 'Airport pickup' }).click()
   await expect(panel).toContainText('Terminal B')
-  await expect.poll(async () => { const r = (await panel.boundingBox())!, v = page.viewportSize()!; return Math.round(Math.max(v.width - r.x - r.width, v.height - r.y - r.height)) }).toBe(0)
-  await page.mouse.click(5, 5)
+  if (phone) await page.mouse.click(5, 5)
+  else {
+    await expect.poll(async () => (await box()).width).toBeLessThan(wide - 300)
+    await expect.poll(async () => { const c = await box(), p = (await panel.boundingBox())!; return p.x >= c.x + c.width && p.x + p.width <= page.viewportSize()!.width }).toBe(true)
+    await panel.getByRole('button', { name: 'See the whole day' }).click()
+    await expect(panel.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await cal.getByRole('button', { name: /^Saturday, December 26/ }).click()
+    await expect(panel.getByRole('heading', { name: 'Saturday, December 26' })).toBeVisible()
+    // Settings covers the page, and takes the panel's place.
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(panel.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await cal.getByRole('button', { name: /^Friday, December 25/ }).first().click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+  }
   await expect(panel).toBeHidden()
+  await expect.poll(async () => (await box()).width).toBe(wide)
+})
+
+test('home has the time, and links that can be added, changed and taken away', async ({ page }) => {
+  await start(page, true)
+  await expect(page.locator('#clock')).toHaveText('10:20 am')
+  await page.clock.runFor(61_000)
+  await expect(page.locator('#clock')).toHaveText('10:21 am')
+  const quick = page.locator('#quick'), form = page.getByRole('dialog')
+  await quick.getByRole('button', { name: 'Add a link' }).click()
+  await form.getByLabel('Name').fill('Seed swap')
+  await form.getByLabel('Address').fill('javascript:alert(1)')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByRole('alert')).toContainText('isn’t a web address')
+  await form.getByLabel('Address').fill('seeds.example.com/swap')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await page.reload()
+  await expect(quick.getByRole('link', { name: 'Seed swap' })).toHaveAttribute('href', 'https://seeds.example.com/swap')
+  await quick.getByRole('button', { name: 'Edit', exact: true }).click()
+  await quick.getByRole('button', { name: 'Edit Seed swap' }).click()
+  await form.getByRole('button', { name: 'Delete' }).click()
+  await expect(quick).not.toContainText('Seed swap')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(quick).toContainText('Seed swap')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })

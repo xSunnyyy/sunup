@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { scrollToDay, useApp, useHue, useMedia } from '../app'
+import { useApp, useHue, useMedia } from '../app'
 import { D, daysIn, diff, fmt, pad, plus } from '../logic/dates'
 import { brief } from '../logic/links'
 import { MKT } from '../logic/market'
@@ -65,7 +65,7 @@ export function Month() {
           <span className="seg" role="group" aria-label="Show">{([['day', 'Day'], ['week', phone ? '3 days' : 'Week'], ['month', 'Month']] as [View, string][]).map(([v, t]) => <button key={v} aria-pressed={v === view} onClick={() => pick(v)}>{t}</button>)}</span>
         </span>
       </div>
-      {view !== 'month' ? <Week days={cols} strip={view === 'day' ? week : cols} onKey={key} /> : <>
+      {view !== 'month' ? <Week days={cols} pick={(s) => { show(s); open({ is: 'day' }) }} strip={view === 'day' ? week : cols} onKey={key} /> : <>
         <div className="dow" aria-hidden="true">{days.slice(0, 7).map((s) => <span key={s}>{fmt(s, { weekday: 'short' })}</span>)}</div>
         <div className="grid">
           {days.map((s) => {
@@ -78,7 +78,7 @@ export function Month() {
             const shown = names.slice(0, names.length > 3 ? 2 : 3)
             return (
               <button key={s} className={s.startsWith(m) ? 'd' : 'd out'} aria-label={says} aria-pressed={s === sel} aria-current={s === T ? 'date' : undefined}
-                tabIndex={s === (days.includes(sel) ? sel : first) ? 0 : -1} onKeyDown={(e) => key(e, s)} onClick={() => { show(s); if (small) scrollToDay() }}>
+                tabIndex={s === (days.includes(sel) ? sel : first) ? 0 : -1} onKeyDown={(e) => key(e, s)} onClick={() => { show(s); open({ is: 'day' }) }}>
                 <span>{D(s).getUTCDate()}</span>
                 <i aria-hidden="true">{(small ? marks : signs).map((k, i) => <Sign key={i} is={k} />)}</i>
                 {names.length > 0 && <em aria-hidden="true">{shown.map(([k, n, h], i) => <s key={i} className={`chip ${k} ${h ?? ''}`}><Sign is={k} /><q>{brief(n)}</q></s>)}{names.length > shown.length && <small>{names.length - shown.length} more</small>}</em>}

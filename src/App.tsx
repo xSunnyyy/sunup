@@ -7,23 +7,21 @@ import { clock, nowIn, rel } from './logic/dates'
 import { nextOf } from './logic/repeat'
 import { applyZone, item, put, restore, useStore } from './store'
 import { syncGoogle, syncHomelab, syncWeather } from './sync'
-import { Day } from './ui/Day'
-import { Dialogs } from './ui/Dialogs'
+import { Dialogs, SIDE } from './ui/Dialogs'
 import { Dump } from './ui/Dump'
+import { Home } from './ui/Home'
+import { Scene } from './ui/Scene'
 import { Header } from './ui/Header'
 import { Budget } from './ui/Budget'
 import { Month } from './ui/Month'
-import { Notes } from './ui/Notes'
 import { Status } from './ui/Status'
-import { Tiles } from './ui/Tiles'
-import { Todo } from './ui/Todo'
 
 function useNow(zone?: string) {
   const [now, set] = useState(nowIn)
   useEffect(() => {
-    const tick = () => { if (!document.hidden) { applyZone(); set(nowIn()) } }
+    const tick = () => { if (!document.hidden) { applyZone(); const n = nowIn(); set((was) => (was.T === n.T && was.N === n.N ? was : n)) } }
     tick()
-    const t = setInterval(tick, 60e3)
+    const t = setInterval(tick, 5e3) // So the clock turns with the minute.
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [zone])
@@ -31,7 +29,7 @@ function useNow(zone?: string) {
 }
 
 export function App() {
-  const { items, cal, feeds, hide, prefs, conn, me, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)'), phone = useMedia('(max-width:759px)')
+  const { items, cal, feeds, hide, prefs, conn, me, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, { T, N } = useNow(prefs.zone), small = useMedia('(max-width:1099px)')
   const b = useMemo(() => makeBoard({ items, G: cal, feeds, hide, T, N, hush: prefs.hush }), [items, cal, feeds, hide, T, N, prefs.hush])
   // The clock ticks each minute; each of these decides for itself whether it is time.
   useEffect(() => { void syncWeather(); void syncGoogle(); void syncHomelab() }, [N, prefs.place, conn])
@@ -88,7 +86,7 @@ export function App() {
   }
 
   const tab = useTab(), first = useRef(true)
-  useEffect(() => { if (first.current) first.current = false; else scrollTo(0, 0) }, [tab])
+  useEffect(() => { if (first.current) first.current = false; else { scrollTo(0, 0); open(null); setDay(null) } }, [tab])
   const dlgOpen = !!dlg
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -100,19 +98,19 @@ export function App() {
     return () => document.removeEventListener('keydown', key)
   }, [dlgOpen])
 
+  // On the calendar page the panel stands beside the calendar, which makes room for it.
+  const beside = tab === 'today' && !small, aside = beside && !!dlg && SIDE.includes(dlg.is)
+
   return (
     <Ctx value={app}>
-      <Header tab={tab} />
-      <Dump />
-      <Status />
-      {tab === 'budget' ? <Budget /> : <main id="tab-today">
-        <Tiles />
-        {phone ? <><Month /><Day /><Todo /><Notes /></> : <>
-          <Month />
-          <div className="side"><Day /><Todo /><Notes /></div>
-        </>}
-      </main>}
-      <Dialogs dlg={dlg} />
+      {tab === 'home' && <Scene />}
+      <div className={`page ${tab}${aside ? ' aside' : ''}`}>
+        <Header tab={tab} />
+        <Dump />
+        <Status />
+        {tab === 'budget' ? <Budget /> : tab === 'today' ? <main id="tab-today"><Month /></main> : <Home />}
+      </div>
+      <Dialogs dlg={dlg} beside={beside} />
       <div role="status">
         {note && <div id="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { const u = note.undo!; setNote(null); u() }}>Undo</button>}</div>}
       </div>

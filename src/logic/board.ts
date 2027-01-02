@@ -38,7 +38,7 @@ export function repeats({ repeat, days }: Pick<Item, 'repeat' | 'days'>): string
   if (run && d.length === 5 && !d[0]) return REP.weekdays!
   return ', every ' + (run ? `${names[0]} to ${names.at(-1)}` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
 }
-export const LABEL: Record<Kind, string> = { event: 'Calendar', task: 'To do', bill: 'Bill', note: 'Note', payday: 'Payday', goal: 'Savings goal' }
+export const LABEL: Record<Kind, string> = { event: 'Calendar', task: 'To do', bill: 'Bill', note: 'Note', payday: 'Payday', goal: 'Savings goal', link: 'Link' }
 
 export function rough(w?: WeatherDay) {
   if (!w) return ''
@@ -61,6 +61,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   const all = (k: Kind) => rows.filter((v): v is Row => v.kind === k && !!v.date)
   const events = all('event'), taskRows = all('task'), bills = all('bill'), payday = all('payday')[0]
   const goals = rows.filter((v) => v.kind === 'goal').sort((a, b) => (a.at || 0) - (b.at || 0))
+  const links = rows.filter((v) => v.kind === 'link').sort((a, b) => (a.at || 0) - (b.at || 0))
   const notes = rows.filter((v) => v.kind === 'note').sort((a, b) => (b.at || 0) - (a.at || 0))
 
   const gday = (s: string) => {
@@ -269,7 +270,7 @@ export function makeBoard({ items, G, feeds, hide, T, N, hush }: Facts) {
   }
 
   return {
-    T, N, rel, notes, goals, timed, whole, gaps, slot, money, tasks, weather, wet, say: () => brief(say()), sayMoney: () => brief(sayMoney()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
+    T, N, rel, notes, goals, links, timed, whole, gaps, slot, money, tasks, weather, wet, say: () => brief(say()), sayMoney: () => brief(sayMoney()), usd, hush: !!hush, nexts, where, clash, search, lateBy, payday,
     rough: (s: string) => rough(W(s)),
     billsOn: (s: string) => bills.filter((b) => hits(b, s) && !b.paid?.[s]),
     /** The occurrence of a repeating bill or event that an edit is about when none was picked: the next, or else the last. */
