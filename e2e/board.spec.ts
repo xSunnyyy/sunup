@@ -821,6 +821,16 @@ test('the day stays beside the calendar, and an event opens over it', async ({ p
   await expect(panel).toBeHidden()
 })
 
+test('a page that fits the screen does not scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1500 })
+  await page.addInitScript(() => { localStorage['mb-items'] = '{}' })
+  await start(page)
+  for (const name of ['Home', 'Today', 'Budget'] as const) {
+    await tab(page, name)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), name).toBe(0)
+  }
+})
+
 test('quick links sit five to a row and go where they are dragged', async ({ page }) => {
   await page.addInitScript(() => { localStorage['mb-items'] ??= JSON.stringify(Object.fromEntries([...'ABCDEFG'].map((n, at) => [n, { kind: 'link', name: n + ' site', url: `https://${n}.example.com/`, at: at + 1 }]))) })
   await start(page)

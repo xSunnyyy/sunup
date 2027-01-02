@@ -27,10 +27,9 @@ h2{font-size:21px;font-weight:650;line-height:1.2}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Header: the menu, then when it is and what is next. */
-.page{min-height:100dvh;display:flex;flex-direction:column;position:relative;overflow-x:clip}main{flex:1}
+.page{min-height:100dvh;padding-bottom:calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;position:relative;overflow-x:clip}main{flex:1}
 header{padding:20px var(--pad) 0}
 .tools{position:absolute;z-index:7;top:22px;right:calc(var(--pad) - 8px);display:flex}.tools svg{width:20px;height:20px}.tools button{min-width:44px}
-body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .top :is(.tabs a,.tools button){display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;color:var(--quiet);text-decoration:none}
 .tabs{position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:22px;font-size:15px;font-weight:550;background:color-mix(in srgb,var(--raised) 94%,transparent);border:1px solid var(--hair);box-shadow:inset 0 1px 0 var(--sheen),0 14px 30px -12px var(--shade);backdrop-filter:blur(18px)}.top .tabs a{width:72px;min-height:48px;border-radius:16px}.tabs svg{width:24px;height:24px}.top .tabs a[aria-current]{background:var(--accent);color:var(--onacc);font-weight:650}.top :is(.tabs a:not([aria-current]),.tools button):hover{color:var(--ink);background:var(--a)}
 .when{font-size:16px;color:var(--quiet)}#date{color:var(--ink);font-weight:650}#wx{margin-left:10px}#wx svg{display:none}
