@@ -37,7 +37,7 @@ export function Week({ days, strip, pick, onKey }: { days: string[]; strip: stri
           <button className="free" aria-label={`Add to ${fmt(s, { weekday: 'long', month: 'long', day: 'numeric' })}`} title="Add something here" onClick={add(s)} />
           {lanes(ev).map(({ e, at, of }) => {
             const over = s < T || (s === T && e.time + e.dur <= N), is = e.kind === 'task' ? 'task' : calls.has(e.id) ? 'call' : 'event'
-            return <button key={e.id + e.time} className={['block', e.kind, e.kind === 'event' && hue(e.id), e.dur < 0.9 && 'low', over && 'over-by', e.done && 'dn'].filter(Boolean).join(' ')} data-ed={e.id}
+            return <button key={e.id + e.time} className={['block', e.kind, e.kind === 'event' && hue(e.id), e.dur < 0.9 && 'low', of > 1 && 'half', over && 'over-by', e.done && 'dn'].filter(Boolean).join(' ')} data-ed={e.id}
               style={{ top: y(e.time), height: `max(25px, calc(${(e.dur / (hi - lo)) * 100}% - 3px))`, left: `${(at / of) * 100}%`, width: `calc(${100 / of}% - 4px)` }} onClick={() => openId(e.id, e.on)}>
               <span className="tile"><Icon is={is} size={18} /></span><span><b>{brief(e.name)}</b> <small>{short(e.from)} to {clock(e.until)}</small></span></button>
           })}

@@ -8,6 +8,7 @@ import { nextOf } from './logic/repeat'
 import { applyZone, item, put, restore, useStore } from './store'
 import { syncGoogle, syncHomelab, syncWeather } from './sync'
 import { Dialogs, SIDE } from './ui/Dialogs'
+import { Day } from './ui/Day'
 import { Dump } from './ui/Dump'
 import { Home } from './ui/Home'
 import { Scene } from './ui/Scene'
@@ -37,7 +38,7 @@ export function App() {
   useEffect(() => { void syncCards() }, [N, has, mine])
   // Null means "today", so an open page moves on by itself at midnight.
   const [day, setDay] = useState<string | null>(null)
-  const [dlg, open] = useState<Dlg | null>(null)
+  const [asked, open] = useState<Dlg | null>(null)
   const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null)
   const timer = useRef(0)
 
@@ -85,7 +86,8 @@ export function App() {
     },
   }
 
-  const tab = useTab(), first = useRef(true)
+  // On a wide screen the calendar page always shows the picked day beside the calendar. What else is opened covers it there.
+  const tab = useTab(), first = useRef(true), beside = tab === 'today' && !small, dlg = beside && asked?.is === 'day' ? null : asked
   useEffect(() => { if (first.current) first.current = false; else { scrollTo(0, 0); open(null); setDay(null) } }, [tab])
   const dlgOpen = !!dlg
   useEffect(() => {
@@ -99,17 +101,16 @@ export function App() {
     return () => document.removeEventListener('keydown', key)
   }, [dlgOpen])
 
-  // On the calendar page the panel stands beside the calendar, which makes room for it.
-  const beside = tab === 'today' && !small, aside = beside && !!dlg && SIDE.includes(dlg.is), panels = <Dialogs dlg={dlg} beside={beside} />
+  const panels = <Dialogs dlg={dlg} beside={beside} />
 
   return (
     <Ctx value={app}>
       {tab === 'home' && <Scene />}
-      <div className={`page ${tab}${aside ? ' aside' : ''}`}>
+      <div className={`page ${tab}`}>
         <Header tab={tab} />
         {tab === 'home' && <Dump />}
         <Status />
-        {tab === 'budget' ? <Budget /> : tab === 'today' ? <main id="tab-today"><Month />{panels}</main> : <Home />}
+        {tab === 'budget' ? <Budget /> : tab === 'today' ? <main id="tab-today"><Month />{beside && <aside aria-label="The day" inert={!!dlg && SIDE.includes(dlg.is)}><Day /></aside>}{panels}</main> : <Home />}
       </div>
       {tab !== 'today' && panels}
       <div role="status">

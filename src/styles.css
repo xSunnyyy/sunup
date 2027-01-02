@@ -32,7 +32,7 @@ header{padding:20px var(--pad) 0}
 .tools{position:absolute;z-index:7;top:22px;right:calc(var(--pad) - 8px);display:flex}.tools svg{width:20px;height:20px}.tools button{min-width:44px}
 body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .top :is(.tabs a,.tools button){display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;color:var(--quiet);text-decoration:none}
-.tabs{position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;width:min(440px,100vw - 24px);padding:6px;border-radius:22px;font-size:15px;font-weight:550;background:color-mix(in srgb,var(--raised) 94%,transparent);border:1px solid var(--hair);box-shadow:inset 0 1px 0 var(--sheen),0 14px 30px -12px var(--shade);backdrop-filter:blur(18px)}.top .tabs a{flex:1;min-height:48px;padding:0 8px;border-radius:16px}.top .tabs a[aria-current]{background:var(--accent);color:var(--onacc);font-weight:650}.top :is(.tabs a:not([aria-current]),.tools button):hover{color:var(--ink);background:var(--a)}
+.tabs{position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:22px;font-size:15px;font-weight:550;background:color-mix(in srgb,var(--raised) 94%,transparent);border:1px solid var(--hair);box-shadow:inset 0 1px 0 var(--sheen),0 14px 30px -12px var(--shade);backdrop-filter:blur(18px)}.top .tabs a{width:72px;min-height:48px;border-radius:16px}.tabs svg{width:24px;height:24px}.top .tabs a[aria-current]{background:var(--accent);color:var(--onacc);font-weight:650}.top :is(.tabs a:not([aria-current]),.tools button):hover{color:var(--ink);background:var(--a)}
 .when{font-size:16px;color:var(--quiet)}#date{color:var(--ink);font-weight:650}#wx{margin-left:10px}#wx svg{display:none}
 h1{font-size:clamp(24px,1.7vw,34px);line-height:1.2;font-weight:650;letter-spacing:-.015em;margin:4px 0 6px;text-wrap:balance}
 #next{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;min-height:48px}
@@ -83,7 +83,7 @@ main>div{display:grid;gap:20px}
 .tl{display:flex;align-items:center;gap:10px;font-weight:550}.tl svg{box-sizing:content-box;padding:8px;border-radius:12px;background:var(--a);flex:none}
 /* The calendar has the page to itself. What is opened stands beside it, and it makes room. */
 #tab-today{grid-template-columns:minmax(0,1fr);align-items:stretch}#month{display:flex;flex-direction:column}#month .grid{flex:1}
-@media(min-width:1100px){.page{--wide:clamp(360px,26vw,540px);padding-right:0;transition:padding-right .28s cubic-bezier(.2,.8,.2,1)}.page.aside{padding-right:calc(var(--wide) + 20px)}#tab-today{position:relative}#month .grid{grid-auto-rows:minmax(118px,1fr)}}
+@media(min-width:1100px){.page{--wide:clamp(340px,22vw,480px)}#tab-today{position:relative;grid-template-columns:minmax(0,1fr) var(--wide);align-items:stretch}#tab-today>aside{background:var(--raised);border-radius:22px;border:1px solid var(--hair);padding:20px 24px}#tab-today>aside #day{position:sticky;top:20px}#month .grid{grid-auto-rows:minmax(118px,1fr)}}
 .nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-height:44px}.nav h2{margin-right:6px}.end{display:flex;align-items:center;gap:6px 16px;margin-left:auto}#month .seg{flex-wrap:nowrap}#month .seg button{min-height:44px}#month .nav{margin-bottom:8px}
 .ar{width:44px;display:grid;place-items:center}.ar::before{content:"";width:9px;height:9px;border:solid;border-width:2px 0 0 2px;transform:rotate(-45deg)}.ar.n::before{transform:rotate(135deg)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
@@ -106,7 +106,7 @@ main>div{display:grid;gap:20px}
 
 @media(min-width:1100px){.dow{text-align:left;margin:0;border:0}.dow span{padding-left:10px}
 .d{height:auto;min-height:0;grid-template:auto 1fr/auto 1fr;justify-items:start;align-items:start;border-top:1px solid var(--hair);padding:6px 4px 6px 4px;border-radius:0;text-align:left}.d>span{width:34px;height:34px}.d i{height:34px;margin:0 6px 0 auto;justify-self:end;gap:6px}#month .d svg{width:17px;height:17px}
-.d[aria-pressed=true]{background:var(--a);border-radius:0 0 12px 12px}
+.d[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:0 0 12px 12px}
 .d em{grid-column:1/-1;display:grid;gap:3px;width:100%;font-style:normal;font-size:14px;line-height:1.3;margin-top:2px}
 .d.out s{opacity:.6}.d small{color:var(--quiet);font-weight:400;padding-left:7px;font-size:14px}#key{margin-top:14px}}
 
@@ -131,6 +131,9 @@ main>div{display:grid;gap:20px}
 .block b{display:block;font-weight:650;overflow-wrap:break-word;hyphens:auto}.block small{font-size:14px;opacity:.9;display:block}.block .tile{width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;box-shadow:none}
 .block.low{padding:2px 8px;gap:8px;align-items:center;border-radius:8px}.block.low .tile{width:20px;height:20px;border-radius:6px;box-shadow:none}.block.low .tile svg{width:14px}.block.low :is(b,small){display:inline}.block.low>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .over-by{background:color-mix(in srgb,var(--t,var(--raised)) 35%,var(--raised));color:var(--quiet);box-shadow:none}.over-by .tile{opacity:.6}.block.dn b{text-decoration:line-through}
+/* Two at once share the day's width, so the picture gives way to the name. */
+@container (max-width:340px){.block.half{padding:6px 8px;font-size:14px}.block.half .tile{display:none}.block.half.low{padding:2px 7px}}
+@container (max-width:200px){.block.half b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.block.half>span:last-child{min-width:0;width:100%}}
 @container (max-width:170px){.block{padding:6px 8px;font-size:14px}.block .tile{display:none}.block.low{padding:2px 7px}}
 /* Past ones in the strongest shade are turned down further, so that their words still read. */
 .hue1.over-by{background:color-mix(in srgb,var(--t) 14%,var(--raised))}
@@ -188,7 +191,7 @@ main>.stack{display:flex;flex-direction:column}.stack>:last-child{flex:1}.pane>[
 .rest{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr auto}#cats ul{display:grid}#recent{grid-column:1/-1}
 @media(min-width:1100px){#tab-budget{grid-template-columns:minmax(320px,1fr) minmax(0,2fr)}#tab-budget:not(.full){grid-template-columns:1fr 1fr}}
 /* One big number, then a line for each thing it is made of. */
-.tot small{display:block;font-size:16px;font-weight:550}.pills{margin-top:14px;border-block:1px solid var(--hair);padding:6px 0}.pill{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;text-align:left}.pill b{margin-left:auto}.pill span{overflow-wrap:anywhere}button.pill{min-height:44px}button.pill i{width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}button.pill:hover span{text-decoration:underline;text-underline-offset:4px}
+.tot small{display:block;font-size:16px;font-weight:550}.pills:empty{display:none}.pills{margin-top:14px;border-block:1px solid var(--hair);padding:6px 0}.pill{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;text-align:left}.pill b{margin-left:auto}.pill span{overflow-wrap:anywhere}button.pill{min-height:44px}button.pill i{width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}button.pill:hover span{text-decoration:underline;text-underline-offset:4px}
 .state{width:fit-content;font-size:15px;font-weight:650}.hero .state{font-size:17px;margin-top:2px}
 .cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px 16px;margin-top:14px}.cells small{display:block;font-size:15px;color:var(--quiet)}.cells b{display:block;line-height:1.3;overflow-wrap:anywhere}
 .period{margin-top:16px;font-size:15px}.period p,.meter p:last-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}.line{display:block;height:6px;border-radius:3px;margin-top:8px;overflow:hidden;background:color-mix(in srgb,var(--onacc) 20%,transparent)}.line i{display:block;height:100%;border-radius:3px;background:var(--onacc)}
@@ -234,9 +237,9 @@ dialog.slide{--off:translateX(105%);position:fixed;inset:0;margin:0 0 0 auto;wid
 dialog.slide[open]{transform:none}@starting-style{dialog.slide[open]{transform:var(--off)}}
 dialog.slide::backdrop{background:#0000008c;opacity:0;transition:opacity .26s,overlay .26s allow-discrete,display .26s allow-discrete}dialog.slide[open]::backdrop{opacity:1}@starting-style{dialog.slide[open]::backdrop{opacity:0}}
 /* Beside the calendar it is a card of its own, as tall as the calendar, and the page stays in use. What it says stays in view. */
-dialog.beside{--off:translateX(calc(100% + 60px));position:absolute;z-index:8;inset:20px auto auto calc(100% - var(--pad) + 20px);margin:0;width:var(--wide);height:auto;min-height:calc(100% - 20px - var(--pad));overflow:visible;border-radius:22px;border:1px solid var(--hair);padding:20px 24px}
+dialog.beside{--off:none;position:absolute;z-index:8;inset:20px var(--pad) auto auto;transition:none;box-shadow:none;margin:0;width:var(--wide);height:auto;min-height:calc(100% - 20px - var(--pad));overflow:visible;border-radius:22px;border:1px solid var(--hair);padding:20px 24px}
 dialog.beside .in{position:sticky;top:20px}
-dialog.slide #day{background:none;box-shadow:none;padding:0;border:0}
+#tab-today>aside #day,dialog.slide #day{background:none;box-shadow:none;padding:0;border:0}
 @media(max-width:759px){dialog.slide{--off:translateY(105%);margin:auto 0 0;width:100%;max-width:none;height:fit-content;max-height:90dvh;border-radius:26px 26px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom))}}
 .peek{display:grid;gap:22px}.peek .row{align-items:center!important;gap:16px!important;min-height:0;padding:0}.peek h2{font-size:25px;overflow-wrap:anywhere}.peek dl{margin:0;display:grid;gap:4px}.peek dt{color:var(--quiet);font-size:15px}.peek dd{margin:0 0 14px;font-size:17px;font-weight:550;overflow-wrap:anywhere}
 dialog{border:0;border-radius:20px;padding:24px;width:min(460px,calc(100vw - 20px));max-height:90dvh;scroll-padding-top:80px;background:var(--raised);color:var(--ink)}

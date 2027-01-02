@@ -669,7 +669,7 @@ test('the cards add up, filter, and keep a limit', async ({ page }) => {
   await page.locator('#cards').getByRole('button', { name: 'Everyday $150' }).click()
   // From what is in checking: $812, less the $60 bill, less the $71 put on cards since payday on the 18th.
   await expect(page.locator('#money .tot')).toHaveText(/^Left to spend\$681\s*7 days to payday, about \$97.28 a day$/)
-  await expect(page.locator('#money .pills li')).toHaveText(['Everyday Checking $812', 'Bills still due −$60', 'On cards since payday −$71'])
+  await expect(page.locator('#money .pills li')).toHaveText(['Bills still due $60', 'On cards since payday $71'])
   await expect(page.locator('#money .cells li')).toHaveText(['Next billTrip, tomorrow', 'Spent today$0', 'Next paydayJan 1'])
   await expect(page.locator('#money .state')).toHaveText('On track')
   await expect(page.locator('#money .period')).toContainText('Day 8 of 14')
@@ -791,33 +791,34 @@ test('the calendar shows a day, a few days or the month, and remembers which', a
   expect(errors).toEqual([])
 })
 
-test('an event or a day opens beside the calendar, which makes room for it', async ({ page }, info) => {
+test('the day stays beside the calendar, and an event opens over it', async ({ page }, info) => {
   const phone = info.project.name === 'phone'
   await page.addInitScript(() => { localStorage['mb-view'] = '"day"' })
   await start(page)
   await tab(page, 'Today')
-  const panel = page.getByRole('dialog'), cal = page.locator('#month'), box = async () => (await cal.boundingBox())!, wide = (await box()).width
+  const panel = page.getByRole('dialog'), side = page.locator('#tab-today > aside'), cal = page.locator('#month')
+  const level = async (x: typeof panel) => { const c = (await cal.boundingBox())!, p = (await x.boundingBox())!; return p.x >= c.x + c.width && p.x + p.width <= page.viewportSize()!.width && Math.abs(p.y - c.y) < 1 && Math.abs(p.height - c.height) < 1 }
+  if (phone) await expect(side).toHaveCount(0)
+  else {
+    await expect(side.getByRole('heading', { name: 'Today' })).toBeVisible()
+    expect(await level(side)).toBe(true)
+  }
   await cal.locator('.block', { hasText: 'Airport pickup' }).click()
   await expect(panel).toContainText('Terminal B')
   if (phone) await page.mouse.click(5, 5)
   else {
-    await expect.poll(async () => (await box()).width).toBeLessThan(wide - 300)
-    await expect.poll(async () => { const c = await box(), p = (await panel.boundingBox())!; return p.x >= c.x + c.width && p.x + p.width <= page.viewportSize()!.width && Math.abs(p.y - c.y) < 1 && Math.abs(p.height - c.height) < 1 }).toBe(true)
-    await panel.getByRole('button', { name: 'See the whole day' }).click()
-    await expect(panel.getByRole('heading', { name: 'Today' })).toBeVisible()
+    expect(await level(panel)).toBe(true)
     await cal.getByRole('button', { name: /^Saturday, December 26/ }).click()
-    await expect(panel.getByRole('heading', { name: 'Saturday, December 26' })).toBeVisible()
-    // Settings covers the page, and takes the panel's place.
+    await expect(panel).toBeHidden()
+    await expect(side.getByRole('heading', { name: 'Saturday, December 26' })).toBeVisible()
+    await side.getByRole('button', { name: 'Next day' }).click()
+    await expect(side.getByRole('heading', { name: 'Sunday, December 27' })).toBeVisible()
     await page.getByRole('button', { name: 'Settings' }).click()
     await expect(panel.getByRole('heading', { name: 'Settings' })).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
-    await cal.getByRole('button', { name: /^Friday, December 25/ }).first().click()
-    await expect(panel).toBeVisible()
-    await page.keyboard.press('Escape')
+    await expect(side).toBeVisible()
   }
   await expect(panel).toBeHidden()
-  await expect.poll(async () => (await box()).width).toBe(wide)
 })
 
 test('quick links sit five to a row and go where they are dragged', async ({ page }) => {

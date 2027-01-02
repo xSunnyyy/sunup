@@ -31,13 +31,8 @@ export function Dialogs({ dlg, beside }: { dlg: Dlg | null; beside: boolean }) {
     if (!dlg) return el.close()
     const free = beside && SIDE.includes(dlg.is)
     if (el.open && el.matches(':modal') === free) el.close()
-    if (!el.open) { 
-      const was = document.activeElement as HTMLElement | null
-      if (!free) el.showModal()
-      // A day opened beside the calendar leaves the arrow keys with the calendar, and the panel follows.
-      else { el.show(); if (dlg.is === 'day') was?.focus({ preventScroll: true }) }
-    }
-    else if (dlg.is !== 'day' || !free) el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
+    if (!el.open) el[free ? 'show' : 'showModal']()
+    else el.querySelector<HTMLElement>('input,textarea,button')?.focus() // one dialog led to another
   }, [dlg, beside])
   // The browser closes only a dialog that covers the page on Escape.
   useEffect(() => {
