@@ -73,7 +73,7 @@ export function spend(feeds: Feed[], T: string, payStart: string | null, bills: 
   }
 }
 
-/** The accounts in the order picked. New ones come last, as the bank gave them. */
+/** Accounts, or quick links, in the order picked. New ones come last, in the order they came. */
 export function inOrder<C extends { id: string }>(cards: C[], order: string[] = []): C[] {
   const at = (c: C) => (order.indexOf(c.id) + 1 || order.length + 1)
   return [...cards].sort((a, b) => at(a) - at(b))

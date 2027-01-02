@@ -65,7 +65,7 @@ export interface CalFile { id: string; name: string; on: string; zone: string; e
 export interface WeatherDay { hi: number; lo: number; p: number; gust: number; type?: string; heavy?: boolean }
 export interface Place { name: string; lat: number; lon: number }
 /** `hush` hides amounts. `limit` is the most to spend on cards in a month. No `zone` means the device's own. */
-export interface Prefs { place?: Place; hush?: boolean; zone?: string; limit?: number; /** The accounts' ids, in the order picked. */ accounts?: string[] }
+export interface Prefs { place?: Place; hush?: boolean; zone?: string; limit?: number; /** The accounts' ids, in the order picked. */ accounts?: string[]; /** And the quick links'. */ links?: string[] }
 export interface Feeds {
   /** `hours` holds each hour's chance of rain and its weather code. */
   weather?: { at?: number; zone?: string; days: Record<string, WeatherDay>; hours?: Record<string, { p: number[]; c: number[] }> }

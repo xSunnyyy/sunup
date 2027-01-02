@@ -807,6 +807,31 @@ test('an event or a day opens beside the calendar, which makes room for it', asy
   await expect.poll(async () => (await box()).width).toBe(wide)
 })
 
+test('quick links sit five to a row and go where they are dragged', async ({ page }) => {
+  await page.addInitScript(() => { localStorage['mb-items'] ??= JSON.stringify(Object.fromEntries([...'ABCDEFG'].map((n, at) => [n, { kind: 'link', name: n + ' site', url: `https://${n}.example.com/`, at: at + 1 }]))) })
+  await start(page)
+  const quick = page.locator('#quick'), names = quick.locator('li span'), at = async (i: number) => (await quick.locator('li').nth(i).boundingBox())!
+  const mid = async (i: number) => { const r = await at(i); return [r.x + r.width / 2, r.y + r.height / 2] as const }
+  await quick.scrollIntoViewIfNeeded()
+  expect((await at(4)).y).toBe((await at(0)).y)
+  expect((await at(5)).y).toBeGreaterThan((await at(0)).y)
+  await expect(quick.getByRole('button', { name: 'Add a link' })).toHaveCount(0)
+  await quick.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(quick.getByRole('button', { name: 'Add a link' })).toBeVisible()
+  const a = await mid(0), c = await mid(2)
+  await page.mouse.move(...a)
+  await page.mouse.down()
+  await page.mouse.move(...c, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(names).toHaveText(['B site', 'C site', 'A site', 'D site', 'E site', 'F site', 'G site', 'Add a link'])
+  await quick.getByRole('button', { name: 'Edit G site' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(quick.getByRole('button', { name: 'Edit G site' })).toBeFocused()
+  await page.reload()
+  await expect(names).toHaveText(['B site', 'C site', 'A site', 'D site', 'E site', 'G site', 'F site'])
+})
+
 test('home has the time, and links that can be added, changed and taken away', async ({ page }) => {
   await start(page, true)
   await expect(page.locator('#clock')).toHaveText('10:20 am')

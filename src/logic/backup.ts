@@ -44,10 +44,11 @@ export function readBackup(text: string): Backup & { skipped: number } {
   if (!good.length && (all.length || !file.items)) throw new Error('not a backup')
   return { items: Object.fromEntries(good), skipped: all.length - good.length, prefs: readPrefs(file.prefs), hide: readHide(file.hide) }
 }
+const ids = (a: unknown[]) => a.filter((x): x is string => typeof x === 'string' && x.length < 100).slice(0, 200)
 export function readPrefs(x: unknown): Prefs {
   const p = obj(x), place = obj(p.place), lat = num(place.lat, -90, 90), lon = num(place.lon, -180, 180)
   return { ...(typeof place.name === 'string' && lat != null && lon != null && { place: { name: place.name, lat, lon } }), ...(p.hush === true && { hush: true }), ...(isZone(p.zone) && { zone: p.zone }), ...(num(p.limit, 1, 1e9) && { limit: p.limit as number }),
-    ...(Array.isArray(p.accounts) && { accounts: p.accounts.filter((x): x is string => typeof x === 'string' && x.length < 100).slice(0, 50) }) }
+    ...(Array.isArray(p.accounts) && { accounts: ids(p.accounts) }), ...(Array.isArray(p.links) && { links: ids(p.links) }) }
 }
 export const readHide = (x: unknown): Record<string, true> => Object.fromEntries(Object.entries(obj(x)).filter((e) => e[1] === true).map(([k]) => [k, true]))
 export const SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
