@@ -23,7 +23,7 @@ export function Budget() {
   const s = spend(Object.values(cards), b.T, b.money.last), full = s.cards.length > 0
   return (
     <main id="tab-budget" className={full ? 'full' : undefined}>
-      <Money spent={full ? s.pay : null} />
+      <Money spent={full ? s.onCredit : null} />
       {full && <><div className="stack wide"><Pulse s={s} /><Months s={s} /></div><Cats s={s} cat={cat} setCat={setCat} /></>}
       <div className="stack"><Goals />{full && <Limit s={s} />}</div>
       {(has || mine) && <Cards s={s} mine={mine} />}
@@ -36,11 +36,12 @@ function Pulse({ s }: { s: Sums }) {
   const { b: { usd, T, payday } } = useApp(), c = s.change
   return (
     <Pane id="pulse" label={fmt(T, { month: 'long' })}>
-      <p className="tot inset"><b>{usd(s.month)}</b>spent on cards{c != null && <>, {c ? `${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than` : 'the same as'} this time last month</>}</p>
+      <p className="tot inset"><b>{usd(s.month)}</b>spent{c != null && <>, {c ? `${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than` : 'the same as'} this time last month</>}</p>
       <ul>
-        <Row name={payday ? 'Since payday' : 'Last two weeks'} sub="On cards">{usd(s.pay)}</Row>
+        <Row name={payday ? 'Since payday' : 'Last two weeks'} sub="Spent">{usd(s.pay)}</Row>
         {s.top && <Row name="Biggest purchase" sub={s.top.name}>{usd(s.top.amount)}</Row>}
-        <Row name="Owed on cards" sub={`${s.cards.length} card${s.cards.length > 1 ? 's' : ''}`}>{usd(s.owed)}</Row>
+        {s.credit > 0 && <Row name="Owed on cards" sub={`${s.credit} card${s.credit > 1 ? 's' : ''}`}>{usd(s.owed)}</Row>}
+        {s.credit < s.cards.length && <Row name="In checking" sub={`${s.cards.length - s.credit} account${s.cards.length - s.credit > 1 ? 's' : ''}`}>{usd(s.cash)}</Row>}
       </ul>
     </Pane>
   )
@@ -78,7 +79,7 @@ function Cats({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) =>
           const inside = <><i className={'c' + i} /><span>{p.cat == null ? 'Everything else' : catName(p.cat)}</span><b>{usd(Math.round(p.sum * 100) / 100)}</b><small>{Math.round(p.part * 100)}%</small></>
           return <li key={i}>{p.cat == null ? <div className="cat">{inside}</div> : <button className="cat" aria-pressed={cat === p.cat} title="Show these purchases" onClick={() => setCat(cat === p.cat ? '' : p.cat!)}>{inside}</button>}</li>
         })}</ul>
-      </> : <p className="none">Nothing spent on cards in this time.</p>}
+      </> : <p className="none">Nothing spent in this time.</p>}
     </Pane>
   )
 }
@@ -109,10 +110,10 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
   const troubled = Object.entries(banks).map(([id, k]) => ({ id, name: k.name, bad: cards[id]?.bad, new: !cards[id] })).filter((k) => k.bad || k.new)
   const billed = card && Object.values(items).some((v) => v.kind === 'bill' && v.name === card.name && (v.repeat || v.date === card.due))
   return (
-    <Pane id="cards" label="Your cards" title={<>Your cards {s.cards.length > 0 && <span className="q">({s.cards.length})</span>}</>} aside={mine && !touch && Object.keys(banks).length > 0 && <button className="plus" aria-label="Connect another bank" title="Connect another bank" disabled={busy} onClick={() => void run(() => connectBank())} />}>
+    <Pane id="cards" label="Your accounts" title={<>Your accounts {s.cards.length > 0 && <span className="q">({s.cards.length})</span>}</>} aside={mine && !touch && Object.keys(banks).length > 0 && <button className="plus" aria-label="Connect another bank" title="Connect another bank" disabled={busy} onClick={() => void run(() => connectBank())} />}>
       {!Object.keys(banks).length && <>
-        <p>See your balances, what you bought and where the money goes. Plaid reads your cards for this board. It can’t pay or move anything.</p>
-        {touch ? <p className="q">Connect them on a computer, and they show up here too.</p> : <div className="act"><button className="fill" disabled={busy} onClick={() => void run(() => connectBank())}>{busy ? 'Opening Plaid' : 'Connect a card'}</button></div>}
+        <p>See your balances, what you bought and where the money goes. Plaid reads your cards and checking for this board. It can’t pay or move anything.</p>
+        {touch ? <p className="q">Connect them on a computer, and they show up here too.</p> : <div className="act"><button className="fill" disabled={busy} onClick={() => void run(() => connectBank())}>{busy ? 'Opening Plaid' : 'Connect a bank'}</button></div>}
         <p className="q">Plaid’s free plan has 10 connections in all. Disconnecting one doesn’t give it back.</p>
       </>}
       <div role="status">{troubled.map((k) => <p key={k.id} className="note">{k.bad === 'again' ? <><span className="bad">{k.name} needs you to sign in again.</span>{touch ? ' Do it on a computer.' : <button className="lk" disabled={busy} onClick={() => void run(() => connectBank(k.id))}>Sign in</button>}</>
@@ -120,16 +121,16 @@ function Cards({ s, mine }: { s: Sums; mine: boolean }) {
           : k.bad === 'key' ? `${k.name} can’t be opened, because CARDS_KEY was changed in Vercel. Put the old one back.` : <>{k.name} didn’t answer. <button className="lk" onClick={() => void syncCards(true)}>Retry</button></>}</p>)}</div>
       {bad && <p role="alert">{bad}</p>}
       {card && <>
-        <div className="face dark"><span>{name}</span><b>{card.name}</b><p className="tot"><b>{usd(card.owed)}</b>owed{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
+        <div className="face dark"><span>{name}</span><b>{card.name}</b><p className="tot"><b>{usd(card.cash ?? card.owed)}</b>{card.cash != null ? 'in the account' : 'owed'}{card.limit ? ` of a ${usd(card.limit)} limit` : ''}</p>
           {!!card.limit && !hush && <span className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, (card.owed / card.limit) * 100))}%` }} /></span>}</div>
-        {s.cards.length > 1 && <ul className="picks">{s.cards.map((c) => <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false) }}><span>{c.name}</span><b>{usd(c.owed)}</b></button></li>)}</ul>}
+        {s.cards.length > 1 && <ul className="picks">{s.cards.map((c) => <li key={c.id}><button aria-pressed={c === card} onClick={() => { setPick(c.id); setSure(false) }}><span>{c.name}{c.cash != null && <small>Checking</small>}</span><b>{usd(c.cash ?? c.owed)}</b></button></li>)}</ul>}
         {card.due && <ul><Row name={card.late ? <span className="bad">Payment overdue</span> : 'Payment due'} sub={card.least != null && `At least ${usd(card.least)}`}>{rel(card.due)}</Row>{card.bill != null && <Row name="Last statement">{usd(card.bill)}</Row>}</ul>}
         <p className="acts">
           {card.due && card.due >= T && !billed && <button className="lk" onClick={() => commit([[newId(), { kind: 'bill', name: card.name, date: card.due!, amount: card.bill ?? card.least, repeat: '', paid: {}, at: Date.now() }]], 'Added to your bills')}>Add to bills</button>}
           {t && <button className="lk" onClick={() => void syncCards(true)}>Refresh</button>}
           {bank && !sure && <button className="lk" onClick={() => setSure(true)}>Disconnect {name}</button>}
         </p>
-        {sure && bank && <div role="alert"><p>Its cards and purchases leave all your devices. Connecting {name} again later uses another of your 10 connections.</p>
+        {sure && bank && <div role="alert"><p>Its accounts and purchases leave all your devices. Connecting {name} again later uses another of your 10 connections.</p>
           <div className="act"><button disabled={busy} onClick={() => void run(async () => { const e = await dropBank(bank); if (!e) { setSure(false); toast(`Disconnected ${name}`) } return e })}>Disconnect</button><button className="ok" onClick={() => setSure(false)}>Keep it</button></div></div>}
         {t && <p className="q">Updated {t.T === T ? '' : rel(t.T) + ' at '}{clock(t.N)}. Banks send news a few times a day.</p>}
       </>}
@@ -148,7 +149,7 @@ function Recent({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) 
       <div className="sift">
         <input type="search" aria-label="Search purchases" placeholder="Search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Kind" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Every kind</option>{kinds.filter(Boolean).map((k) => <option key={k} value={k}>{catName(k)}</option>)}</select>
-        {s.cards.length > 1 && <select aria-label="Card" value={card} onChange={(e) => setCard(e.target.value)}><option value="">Every card</option>{s.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+        {s.cards.length > 1 && <select aria-label="Account" value={card} onChange={(e) => setCard(e.target.value)}><option value="">Every account</option>{s.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
       </div>
       <ul ref={list}>{hits.slice(0, n).map((t) => (
         <li key={t.id} className="buy"><span>{t.name}<small>{catName(t.cat)}, {names.get(t.card)}</small></span><span className="q">{t.wait ? 'Pending' : day(t)}</span><b>{t.amount < 0 ? '+' + usd(-t.amount) : usd(t.amount)}</b></li>
@@ -169,13 +170,13 @@ function Limit({ s }: { s: Sums }) {
   return (
     <Pane id="limit" label="Monthly limit">
       {limit && !edit ? <>
-        <p className="tot"><b>{usd(Math.abs(left))}</b>{left < 0 ? <span className="bad">over your {usd(limit)} limit</span> : `left of ${usd(limit)} for cards this month`}</p>
+        <p className="tot"><b>{usd(Math.abs(left))}</b>{left < 0 ? <span className="bad">over your {usd(limit)} limit</span> : `left of ${usd(limit)} this month`}</p>
         <div className="steps inset" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={!hush && i < Math.ceil(part * 20) ? 'on' : undefined} />)}</div>
         <p className="q">{left > 0 ? `About ${usd(Math.floor(left / s.daysLeft))} a day for the ${s.daysLeft > 1 ? `${s.daysLeft} days` : 'day'} left.` : `${s.daysLeft} day${s.daysLeft > 1 ? 's' : ''} left this month.`}</p>
         <p className="acts"><button className="lk" onClick={() => setEdit(true)}>Change limit</button></p>
       </> : (
         <form onSubmit={(e) => { e.preventDefault(); save(String(new FormData(e.currentTarget).get('limit'))) }}>
-          <label>Most to spend on cards in a month<input name="limit" inputMode="decimal" placeholder="Empty for no limit" autoComplete="off" defaultValue={limit ?? ''} /></label>
+          <label>Most to spend in a month<input name="limit" inputMode="decimal" placeholder="Empty for no limit" autoComplete="off" defaultValue={limit ?? ''} /></label>
           <div className="act"><button className="fill">Save limit</button>{edit && <button type="button" onClick={() => setEdit(false)}>Cancel</button>}</div>
         </form>
       )}

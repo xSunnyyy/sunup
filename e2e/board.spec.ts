@@ -642,13 +642,17 @@ test('the cards add up, filter, and keep a limit', async ({ page }) => {
     items: {}, banks: { one: { name: 'First Bank', sealed: 'x' }, two: { name: 'Second Bank', sealed: 'y' } },
     cards: {
       one: { at, cards: [card('a', 'Everyday', 150, { due: '2027-01-05', least: 25, bill: 90 })], tx: [shop('1', 'a', 'Corner Market', '2026-12-20', 60, 'FOOD_AND_DRINK'), shop('2', 'a', 'Payment', '2026-12-19', -500, 'LOAN_PAYMENTS'), shop('3', 'a', 'Corner Market', '2026-11-02', 50, 'FOOD_AND_DRINK'), shop('4', 'a', 'Old Shop', '2026-10-30', 9, 'TRAVEL')] },
-      two: { at, cards: [card('b', 'Travel', 40)], tx: [shop('5', 'b', 'Sky Air', '2026-12-10', 40, 'TRAVEL')], bad: 'again' },
+      two: { at, cards: [card('b', 'Travel', 40), { ...card('k', 'Everyday Checking', 0), limit: null, cash: 812 }], tx: [shop('5', 'b', 'Sky Air', '2026-12-10', 40, 'TRAVEL')], bad: 'again' },
     },
   })
   await start(page)
   await tab(page, 'Budget')
-  await expect(page.locator('#pulse')).toContainText('$100spent on cards, 100% more than this time last month')
+  await expect(page.locator('#pulse')).toContainText('$100spent, 100% more than this time last month')
   await expect(page.locator('#pulse')).toContainText('$190')
+  await expect(page.locator('#pulse')).toContainText('In checking1 account$812')
+  await page.locator('#cards').getByRole('button', { name: /^Everyday Checking/ }).click()
+  await expect(page.locator('.face')).toContainText('$812in the account')
+  await page.locator('#cards').getByRole('button', { name: 'Everyday $150' }).click()
   await page.getByRole('button', { name: 'November, $50' }).click()
   await expect(page.locator('#months')).toContainText('$50 spent in November')
   await expect(page.locator('#cards')).toContainText('Second Bank needs you to sign in again.')
@@ -656,7 +660,7 @@ test('the cards add up, filter, and keep a limit', async ({ page }) => {
   await expect(buys).toHaveCount(5)
   await page.locator('#cats').getByRole('button', { name: /^Travel/ }).click()
   await expect(buys).toHaveText([/Sky Air/, /Old Shop/])
-  await page.getByLabel('Card', { exact: true }).selectOption('Everyday')
+  await page.getByLabel('Account', { exact: true }).selectOption('Everyday')
   await expect(buys).toHaveText([/Old Shop/])
   await page.getByLabel('Most to spend').fill('$170')
   await page.getByRole('button', { name: 'Save limit' }).click()

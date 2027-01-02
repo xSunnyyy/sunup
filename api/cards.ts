@@ -1,4 +1,4 @@
-// Talks to Plaid, which reads card balances and purchases. Read only: nothing here can move money.
+// Talks to Plaid, which reads balances and purchases of credit cards and checking accounts. Read only: nothing here can move money.
 // It answers one person, the CARDS_OWNER set in Vercel, and keeps nothing. A bank's access token is locked with CARDS_KEY
 // and handed to that person's board to keep, so it is useless to anyone without this server and their sign-in.
 declare const process: { env: Record<string, string | undefined> }
@@ -62,7 +62,7 @@ async function plaid<T>(s: Setup, path: string, body: object): Promise<T> {
   return a
 }
 
-interface PlaidAccount { account_id: string; name: string; official_name?: string | null; type: string; balances: { current: number | null; available: number | null; limit: number | null } }
+interface PlaidAccount { account_id: string; name: string; official_name?: string | null; type: string; subtype?: string | null; balances: { current: number | null; available: number | null; limit: number | null } }
 interface PlaidTx { transaction_id: string; account_id: string; amount: number; date: string; authorized_date?: string | null; name: string; merchant_name?: string | null; pending: boolean; personal_finance_category?: { primary?: string } | null }
 interface Due { account_id: string; next_payment_due_date: string | null; minimum_payment_amount: number | null; last_statement_balance: number | null; is_overdue: boolean | null }
 
@@ -77,9 +77,10 @@ async function read(s: Setup, access_token: string) {
     if (!more.length) break
     all.push(...more)
   }
-  const dues = new Map((await due).map((d) => [d.account_id, d])), cards = first.accounts.filter((a) => a.type === 'credit'), ids = new Set(cards.map((a) => a.account_id))
+  const dues = new Map((await due).map((d) => [d.account_id, d])), cards = first.accounts.filter((a) => a.type === 'credit' || a.subtype === 'checking'), ids = new Set(cards.map((a) => a.account_id))
   return {
     cards: cards.map((a) => {
+      if (a.type !== 'credit') return { id: a.account_id, name: a.official_name || a.name, cash: a.balances.available ?? a.balances.current ?? 0, owed: 0, limit: null, free: null, due: null, least: null, bill: null, late: false }
       const d = dues.get(a.account_id)
       return { id: a.account_id, name: a.official_name || a.name, owed: a.balances.current ?? 0, limit: a.balances.limit, free: a.balances.available, due: d?.next_payment_due_date ?? null, least: d?.minimum_payment_amount ?? null, bill: d?.last_statement_balance ?? null, late: d?.is_overdue ?? false }
     }),
@@ -95,7 +96,7 @@ export async function POST(req: Request) {
       const ask = { client_name: 'Sunup', language: 'en', country_codes: ['US'], user: { client_user_id: uid } }
       const { link_token } = await plaid<{ link_token: string }>(s, '/link/token/create', q.sealed
         ? { ...ask, access_token: await unseal(s, uid, q.sealed) } // Signing in to the same bank again.
-        : { ...ask, products: ['transactions'], optional_products: ['liabilities'], transactions: { days_requested: 365 }, account_filters: { credit: { account_subtypes: ['credit card'] } } })
+        : { ...ask, products: ['transactions'], optional_products: ['liabilities'], transactions: { days_requested: 365 }, account_filters: { credit: { account_subtypes: ['credit card'] }, depository: { account_subtypes: ['checking'] } } })
       return say({ token: link_token })
     }
     if (q.do === 'add') {

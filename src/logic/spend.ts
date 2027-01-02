@@ -1,7 +1,8 @@
 // What the cards say, added up. Plaid counts money spent as positive, and a refund as negative.
 import { D, diff, pad, plus } from './dates'
 
-export interface Card { id: string; name: string; owed: number; limit: number | null; free: number | null; due: string | null; least: number | null; bill: number | null; late: boolean }
+/** A credit card, or a checking account when `cash` says what is in it. */
+export interface Card { id: string; name: string; cash?: number; owed: number; limit: number | null; free: number | null; due: string | null; least: number | null; bill: number | null; late: boolean }
 export interface Tx { id: string; card: string; name: string; on: string; amount: number; cat: string; wait?: boolean }
 /** One bank's answer, kept on this device only. `bad` says why the last try failed. */
 export interface Feed { at: number; cards: Card[]; tx: Tx[]; bad?: 'again' | 'wait' | 'key' | 'slow' }
@@ -22,7 +23,8 @@ export type Span = 'pay' | 'month' | 'year'
 /** `payStart` is the last payday, when one is set. */
 export function spend(feeds: Feed[], T: string, payStart: string | null) {
   const cards = feeds.flatMap((f) => f.cards), tx = feeds.flatMap((f) => f.tx).sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0)), real = tx.filter(spent)
-  const sum = (from: string, to: string) => cents(real.reduce((n, t) => (t.on >= from && t.on <= to ? n + t.amount : n), 0))
+  const credit = new Set(cards.filter((c) => c.cash == null).map((c) => c.id))
+  const sum = (from: string, to: string, of = real) => cents(of.reduce((n, t) => (t.on >= from && t.on <= to ? n + t.amount : n), 0))
   const month = (back: number) => { const d = D(T.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() - back); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }
   const first = month(0) + '-01', last = plus(first, -1), before = month(1)
   // As far into last month as this one has come, so that a month just begun is not set against a whole one.
@@ -39,7 +41,10 @@ export function spend(feeds: Feed[], T: string, payStart: string | null) {
   }
   const end = plus(month(-1) + '-01', -1)
   return {
-    cards, tx, owed: cents(cards.reduce((n, c) => n + c.owed, 0)), month: now, pay: sum(starts.pay, T), change: was > 0 && oldest <= before + '-01' ? Math.round((now / was - 1) * 100) : null,
+    cards, tx, owed: cents(cards.reduce((n, c) => n + c.owed, 0)), month: now, pay: sum(starts.pay, T),
+    /** Still to be paid off. What left a checking account is already gone, and may be a bill on the board. */
+    onCredit: sum(starts.pay, T, real.filter((t) => credit.has(t.card))), cash: cents(cards.reduce((n, c) => n + (c.cash ?? 0), 0)), credit: credit.size,
+    change: was > 0 && oldest <= before + '-01' ? Math.round((now / was - 1) * 100) : null,
     top: real.filter((t) => t.on >= first).sort((a, b) => b.amount - a.amount)[0], cats, sum,
     /** Oldest first. None from before the bank's records begin. */
     months: [7, 6, 5, 4, 3, 2, 1, 0].map(month).filter((m) => m >= oldest.slice(0, 7)).map((m) => ({ m, sum: sum(m + '-01', m + '-31') })),

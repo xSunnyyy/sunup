@@ -214,7 +214,7 @@ const budget = (p: Page) => p.getByRole('link', { name: 'Budget' }).click()
 test('a card connected on one device shows on the other, and leaves both', async ({ browser }) => {
   const email = who() + '@example.com', a = await device(browser), b = await device(browser), asked: string[] = []
   for (const p of [a, b]) { await fakeCards(p, true, asked); await signIn(p, email); await saved(p); await shut(p); await budget(p) }
-  await a.getByRole('button', { name: 'Connect a card' }).click()
+  await a.getByRole('button', { name: 'Connect a bank' }).click()
   for (const p of [a, b]) {
     await expect(p.locator('#cards')).toContainText('$12.50')
     await expect(p.locator('#recent')).toContainText('Corner Market')
@@ -229,7 +229,7 @@ test('a card connected on one device shows on the other, and leaves both', async
   await b.getByRole('button', { name: 'Disconnect First Bank' }).click()
   await b.getByRole('button', { name: 'Disconnect', exact: true }).click()
   for (const p of [a, b]) {
-    await expect(p.getByRole('button', { name: 'Connect a card' })).toBeVisible()
+    await expect(p.getByRole('button', { name: 'Connect a bank' })).toBeVisible()
     expect(await p.evaluate(() => localStorage['mb-cards'] as string)).toBe('{}')
   }
   expect(asked).toContain('remove shut')

@@ -64,24 +64,24 @@ describe('a bank', () => {
     vi.stubEnv('CARDS_KEY', 'another long made up sentence')
     expect((await ask({ do: 'read', sealed: a.sealed })).status).toBe(400)
   })
-  it('asks for cards only, and for the same bank when signing in again', async () => {
+  it('asks for cards and checking only, and for the same bank when signing in again', async () => {
     const { sealed } = await add()
     answers['/link/token/create'] = () => Response.json({ link_token: 'L' })
     expect(await ask({ do: 'link' })).toMatchObject({ token: 'L' })
-    expect(sent.at(-1)!.body).toMatchObject({ products: ['transactions'], optional_products: ['liabilities'], account_filters: { credit: { account_subtypes: ['credit card'] } } })
+    expect(sent.at(-1)!.body).toMatchObject({ products: ['transactions'], optional_products: ['liabilities'], account_filters: { credit: { account_subtypes: ['credit card'] }, depository: { account_subtypes: ['checking'] } } })
     await ask({ do: 'link', sealed })
     expect(sent.at(-1)!.body).toMatchObject({ access_token: 'access-secret' })
     expect(sent.at(-1)!.body).not.toHaveProperty('products')
   })
   it('reads every page, and passes on no card number', async () => {
     const { sealed } = await add()
-    const all = Array.from({ length: 501 }, (_, i) => ({ transaction_id: 't' + i, account_id: i === 500 ? 'chk' : 'c', amount: 5, date: '2027-01-02', authorized_date: i ? null : '2027-01-01', name: 'SHOP 99', merchant_name: 'Shop', pending: !i, personal_finance_category: { primary: 'TRAVEL' } }))
-    const accounts = [{ account_id: 'c', name: 'Card', official_name: null, mask: '9876', type: 'credit', balances: { current: 12.5, available: 87.5, limit: 100 } }, { account_id: 'chk', name: 'Checking', type: 'depository', balances: { current: 1, available: 1, limit: null } }]
-    answers['/transactions/get'] = (b) => { const o = (b.options as { offset: number }).offset; return Response.json({ accounts, transactions: all.slice(o, o + 500), total_transactions: 501 }) }
+    const all = Array.from({ length: 502 }, (_, i) => ({ transaction_id: 't' + i, account_id: i === 500 ? 'chk' : i === 501 ? 'sav' : 'c', amount: 5, date: '2027-01-02', authorized_date: i ? null : '2027-01-01', name: 'SHOP 99', merchant_name: 'Shop', pending: !i, personal_finance_category: { primary: 'TRAVEL' } }))
+    const accounts = [{ account_id: 'c', name: 'Card', official_name: null, mask: '9876', type: 'credit', balances: { current: 12.5, available: 87.5, limit: 100 } }, { account_id: 'chk', name: 'Checking', type: 'depository', subtype: 'checking', balances: { current: 9, available: 7, limit: null } }, { account_id: 'sav', name: 'Savings', type: 'depository', subtype: 'savings', balances: { current: 1, available: 1, limit: null } }]
+    answers['/transactions/get'] = (b) => { const o = (b.options as { offset: number }).offset; return Response.json({ accounts, transactions: all.slice(o, o + 500), total_transactions: 502 }) }
     answers['/liabilities/get'] = () => Response.json({ error_code: 'PRODUCTS_NOT_SUPPORTED' }, { status: 400 })
     const r = await ask({ do: 'read', sealed }) as unknown as { text: string; cards: object[]; tx: object[] }
-    expect(r.cards).toEqual([{ id: 'c', name: 'Card', owed: 12.5, limit: 100, free: 87.5, due: null, least: null, bill: null, late: false }])
-    expect(r.tx).toHaveLength(500)
+    expect(r.cards).toEqual([{ id: 'c', name: 'Card', owed: 12.5, limit: 100, free: 87.5, due: null, least: null, bill: null, late: false }, { id: 'chk', name: 'Checking', cash: 7, owed: 0, limit: null, free: null, due: null, least: null, bill: null, late: false }])
+    expect(r.tx).toHaveLength(501)
     expect(r.tx[0]).toEqual({ id: 't0', card: 'c', name: 'Shop', on: '2027-01-01', amount: 5, cat: 'TRAVEL', wait: true })
     expect(r.text).not.toMatch(/9876|access-secret/)
     answers['/liabilities/get'] = () => Response.json({ liabilities: { credit: [{ account_id: 'c', next_payment_due_date: '2027-01-20', minimum_payment_amount: 25, last_statement_balance: 90, is_overdue: false }] } })

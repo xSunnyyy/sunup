@@ -1,4 +1,4 @@
-// Card balances and purchases, through this site's own server (`api/cards.ts`). Only its owner gets an answer.
+// Card and checking balances, and purchases, through this site's own server (`api/cards.ts`). Only its owner gets an answer.
 import { useEffect, useState } from 'react'
 import { pass } from './cloud'
 import { nowIn } from './logic/dates'
@@ -59,7 +59,7 @@ const script = () => new Promise<Plaid>((ok, no) => {
 /** Opens Plaid's window to connect a bank, or to sign in to one again. Says what went wrong, or nothing. */
 export async function connectBank(id?: string): Promise<string> {
   // A connection cannot be given back, so none is made that could not be saved.
-  if (!local.set('banks', get().banks)) return 'This browser’s storage is full or blocked, so a card could not be saved.'
+  if (!local.set('banks', get().banks)) return 'This browser’s storage is full or blocked, so a bank could not be saved.'
   const slow = 'Plaid didn’t answer. Try again in a minute.'
   const [r, plaid] = await Promise.all([ask({ do: 'link', sealed: id && get().banks[id]?.sealed }), script().catch(() => null)])
   if (r.status === 401) return 'Sign in again in Settings first.'

@@ -176,9 +176,9 @@ The Google Calendar script's address and key stay on the device where you typed 
 
 **To delete someone's online board,** delete their document under `users` in Firestore, and their account under Authentication.
 
-## 7. Credit cards (optional)
+## 7. Credit cards and checking (optional)
 
-The **Budget** page can show card balances, purchases and where the money goes. It uses [Plaid](https://plaid.com), a company that reads bank accounts for apps. It can only read: nothing here can pay or move money. It works for one person, the owner, and needs part 6 first.
+The **Budget** page can show credit card and checking balances, purchases and where the money goes. It uses [Plaid](https://plaid.com), a company that reads bank accounts for apps. It can only read: nothing here can pay or move money. It works for one person, the owner, and needs part 6 first.
 
 Plaid's free plan allows 10 connections in all. One bank login is one connection, whatever the number of cards, and disconnecting does not give it back. So try it with pretend cards first.
 
@@ -196,14 +196,14 @@ Plaid's free plan allows 10 connections in all. One bank login is one connection
 | `CARDS_KEY` | A long password you make up, 24 characters or more. Mark it as sensitive and keep a copy in a password manager. |
 
 3. Open **Deployments**, press the menu next to the newest one, and choose **Redeploy**. Refresh the board twice.
-4. On a computer, open **Budget** and press **Connect a card**. Pick a bank that shows a name and password form, and sign in as `user_good` with the password `pass_good`. Pretend cards appear within a few minutes.
+4. On a computer, open **Budget** and press **Connect a bank**. Pick a bank that shows a name and password form, and sign in as `user_good` with the password `pass_good`. Pretend cards appear within a few minutes.
 5. Press **Disconnect**.
 
 ### Use your own cards
 
 6. In Plaid, ask for access to real data if the dashboard says you need it. Some banks ask for a few more forms there.
 7. In Vercel, put the **Production** secret in `PLAID_SECRET`, change `PLAID_ENV` to `production`, and redeploy.
-8. Press **Connect a card** once for each bank. Do it on a computer. Your other devices show the cards by themselves.
+8. Press **Connect a bank** once for each bank. Do it on a computer. Your other devices show the cards by themselves.
 
 Banks differ. Some do not share the payment date or pending purchases, and some send only the last 90 days at first. Some ask you to sign in again after a few months or a year, and the board says so when they do.
 
