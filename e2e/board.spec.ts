@@ -653,9 +653,9 @@ test('the cards add up, filter, and keep a limit', async ({ page }) => {
   await page.locator('#cards').getByRole('button', { name: /^Everyday Checking/ }).click()
   await expect(page.locator('.face')).toContainText('$812in the account')
   await page.locator('#cards').getByRole('button', { name: 'Everyday $150' }).click()
-  // The $60 purchase is the $60 bill, and the payment to the card is no purchase.
-  await expect(page.locator('#money .tot')).toHaveText('$930left after bills and spending, until payday on Friday, Jan 1')
-  await expect(page.locator('#money .parts span')).toHaveText(['Still due $60', 'Spent $10', 'Left $930'])
+  // From what is in checking: $812, less the $60 bill, less the $70 put on cards since payday on the 18th.
+  await expect(page.locator('#money .tot')).toHaveText('$682left after bills and cards, until payday on Friday, Jan 1')
+  await expect(page.locator('#money .parts span')).toHaveText(['Still due $60', 'On cards since payday $70', 'Left $682'])
   await page.getByRole('button', { name: 'November, $50' }).click()
   await expect(page.locator('#months')).toContainText('$50 spent in November')
   await expect(page.locator('#cards')).toContainText('Second Bank needs you to sign in again.')
@@ -667,12 +667,25 @@ test('the cards add up, filter, and keep a limit', async ({ page }) => {
   await expect(buys).toHaveText([/Old Shop/])
   await page.getByLabel('Most to spend').fill('$170')
   await page.getByRole('button', { name: 'Save limit' }).click()
-  await expect(page.locator('#limit')).toContainText('$60left of $170')
-  await expect(page.locator('#limit')).toContainText('About $8 a day for the 7 days left.')
+  await expect(page.locator('#limit')).toContainText('$120left of $170')
+  await expect(page.locator('#limit')).toContainText('About $17 a day for the 7 days left.')
+  await expect(page.locator('#limit')).toContainText('Bills paidNot counted$60')
   await page.getByRole('button', { name: 'Add to bills' }).click()
   await expect(page.locator('#money')).toContainText('Everyday')
   await expect(page.getByRole('button', { name: 'Add to bills' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Hide amounts' }).click()
   expect(await page.locator('#root').innerText()).not.toMatch(/\$\d/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('without checking, what is left comes from the paycheck', async ({ page }) => {
+  await page.addInitScript((d) => { for (const k in d) localStorage['mb-' + k] ??= JSON.stringify(d[k as never]) }, {
+    items: { p: { kind: 'payday', name: 'Payday', date: '2027-01-01', repeat: 'biweekly', amount: 1000 }, w: { kind: 'bill', name: 'Trip', date: '2026-12-26', amount: 60, paid: {} } },
+    banks: { one: { name: 'First Bank', sealed: 'x' } },
+    cards: { one: { at: Date.parse('2026-12-25T15:00:00Z'), cards: [{ id: 'a', name: 'Everyday', owed: 70, limit: null, free: null, due: null, least: null, bill: null, late: false }], tx: [shop('1', 'a', 'Trip Co', '2026-12-20', 60, 'TRAVEL'), shop('2', 'a', 'Kiosk', '2026-12-21', 10, 'FOOD_AND_DRINK')] } },
+  })
+  await start(page)
+  await tab(page, 'Budget')
+  // The $60 purchase is the $60 bill, so it comes out once.
+  await expect(page.locator('#money .tot')).toHaveText('$930left after bills and spending, until payday on Friday, Jan 1')
 })

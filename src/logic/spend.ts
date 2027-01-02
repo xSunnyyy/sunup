@@ -18,10 +18,18 @@ export const catName = (c: string) => NAMES[c] ?? c[0] + c.slice(1).toLowerCase(
 export const spent = (t: Tx) => !/^(LOAN_PAYMENTS|LOAN_DISBURSEMENTS|TRANSFER_|INCOME)/.test(t.cat)
 const cents = (n: number) => Math.round(n * 100) / 100
 
+/** A bill on the board, as far as finding its payment goes. */
+export interface Bill { name: string; amount?: number | null }
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+/** The same amount, or the bill's name in the shop's and about the same amount, since many bills vary. */
+const pays = (t: Tx, b: Bill) => t.amount > 0 && (Math.round(t.amount * 100) === Math.round((b.amount ?? 0) * 100)
+  || (plain(b.name).length > 3 && plain(t.name).includes(plain(b.name)) && (!b.amount || Math.abs(t.amount - b.amount) <= b.amount / 4)))
+
 export type Span = 'pay' | 'month' | 'year'
 
-/** `payStart` is the last payday, when one is set. `bills` are the amounts already taken out of that paycheck. */
-export function spend(feeds: Feed[], T: string, payStart: string | null, bills: number[] = []) {
+/** `payStart` is the last payday, when one is set. `bills` are those already taken out of
+ * that paycheck, and `monthly` those of this month. */
+export function spend(feeds: Feed[], T: string, payStart: string | null, bills: Bill[] = [], monthly: Bill[] = []) {
   const cards = feeds.flatMap((f) => f.cards), tx = feeds.flatMap((f) => f.tx).sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0)), real = tx.filter(spent)
   const sum = (from: string, to: string, of = real) => cents(of.reduce((n, t) => (t.on >= from && t.on <= to ? n + t.amount : n), 0))
   const month = (back: number) => { const d = D(T.slice(0, 7) + '-01'); d.setUTCMonth(d.getUTCMonth() - back); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }
@@ -38,15 +46,21 @@ export function spend(feeds: Feed[], T: string, payStart: string | null, bills: 
     const rows = [...by].map(([cat, n]) => ({ cat, sum: cents(n) })).filter((c) => c.sum > 0).sort((a, b) => b.sum - a.sum), total = rows.reduce((n, c) => n + c.sum, 0)
     return rows.map((c) => ({ ...c, part: c.sum / total }))
   }
-  /** Spent since payday, less the purchases that are a bill on the board being paid: the same amount, each bill once. */
-  function besides() {
-    const open = bills.map((n) => Math.round(n * 100))
-    return sum(starts.pay, T, real.filter((t) => { const i = t.on >= starts.pay && t.on <= T ? open.indexOf(Math.round(t.amount * 100)) : -1; if (i >= 0) open.splice(i, 1); return i < 0 }))
+  /** Spent since then, less the purchases that pay a bill on the board. Each bill is matched once, an exact amount first. */
+  function besides(from: string, bills: Bill[]) {
+    const mine = real.filter((t) => t.on >= from && t.on <= T), paid = new Set<Tx>(), open = [...bills]
+    for (const exact of [true, false]) for (const t of mine) {
+      const i = paid.has(t) ? -1 : open.findIndex((b) => (!exact || Math.round(t.amount * 100) === Math.round((b.amount ?? 0) * 100)) && pays(t, b))
+      if (i >= 0) { open.splice(i, 1); paid.add(t) }
+    }
+    return sum(from, T, mine.filter((t) => !paid.has(t)))
   }
-  const end = plus(month(-1) + '-01', -1)
+  const owed = cents(cards.reduce((n, c) => n + c.owed, 0)), end = plus(month(-1) + '-01', -1)
   return {
-    cards, tx, owed: cents(cards.reduce((n, c) => n + c.owed, 0)), month: now, pay: sum(starts.pay, T),
-    besides: besides(), cash: cents(cards.reduce((n, c) => n + (c.cash ?? 0), 0)), credit: cards.filter((c) => c.cash == null).length,
+    cards, tx, owed, month: now, pay: sum(starts.pay, T),
+    /** Bought on credit since payday and not paid off yet, so it has still to come out of checking. */
+    toPay: Math.max(0, Math.min(owed, sum(starts.pay, T, real.filter((t) => cards.some((c) => c.id === t.card && c.cash == null))))),
+    besides: besides(starts.pay, bills), free: besides(first, monthly), cash: cents(cards.reduce((n, c) => n + (c.cash ?? 0), 0)), credit: cards.filter((c) => c.cash == null).length,
     change: was > 0 && oldest <= before + '-01' ? Math.round((now / was - 1) * 100) : null,
     top: real.filter((t) => t.on >= first).sort((a, b) => b.amount - a.amount)[0], cats, sum,
     /** Oldest first. None from before the bank's records begin. */

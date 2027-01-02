@@ -20,10 +20,10 @@ const Row = ({ name, sub, children }: { name: ReactNode; sub?: ReactNode; childr
 export function Budget() {
   const { b } = useApp(), { cards, banks } = useStore(), mine = useMine(), has = Object.keys(banks).length > 0, [cat, setCat] = useState('')
   useEffect(() => { void syncCards() }, [b.N, has, mine])
-  const s = spend(Object.values(cards), b.T, b.money.last, b.money.counted), full = s.cards.length > 0
+  const s = spend(Object.values(cards), b.T, b.money.last, b.money.counted, b.money.month), full = s.cards.length > 0
   return (
     <main id="tab-budget" className={full ? 'full' : undefined}>
-      <Money spent={full ? s.besides : null} />
+      <Money spent={full ? s.besides : null} bank={s.credit < s.cards.length ? { cash: s.cash, cards: s.toPay } : null} />
       {full && <><div className="stack wide"><Pulse s={s} /><Months s={s} /></div><Cats s={s} cat={cat} setCat={setCat} /></>}
       <div className="stack"><Goals />{full && <Limit s={s} />}</div>
       {(has || mine) && <Cards s={s} mine={mine} />}
@@ -161,7 +161,7 @@ function Recent({ s, cat, setCat }: { s: Sums; cat: string; setCat: (c: string) 
 }
 
 function Limit({ s }: { s: Sums }) {
-  const { b: { usd, hush, T } } = useApp(), { prefs } = useStore(), { limit } = prefs, [edit, setEdit] = useState(false), left = limit ? Math.round((limit - s.month) * 100) / 100 : 0, part = limit ? s.month / limit : 0
+  const { b: { usd, hush, T } } = useApp(), { prefs } = useStore(), { limit } = prefs, [edit, setEdit] = useState(false), left = limit ? Math.round((limit - s.free) * 100) / 100 : 0, part = limit ? s.free / limit : 0, bills = Math.round((s.month - s.free) * 100) / 100
   function save(text: string) {
     const n = parseFloat(text.replace(/[$,\s]/g, ''))
     patch({ prefs: { ...prefs, limit: n >= 1 && n <= 1e9 ? n : undefined } })
@@ -174,14 +174,14 @@ function Limit({ s }: { s: Sums }) {
         <div className="steps inset" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={!hush && i < Math.ceil(part * 20) ? 'on' : undefined} />)}</div>
         <p className="q">{left > 0 ? `About ${usd(Math.floor(left / s.daysLeft))} a day for the ${s.daysLeft > 1 ? `${s.daysLeft} days` : 'day'} left.` : `${s.daysLeft} day${s.daysLeft > 1 ? 's' : ''} left this month.`}</p>
         <ul>
-          <Row name={`Spent since ${fmt(T.slice(0, 8) + '01', { month: 'long', day: 'numeric' })}`} sub="On every connected account">{usd(s.month)}</Row>
-          {s.months.length > 1 && <Row name="All of last month">{usd(s.months.at(-2)!.sum)}</Row>}
+          <Row name={`Spent since ${fmt(T.slice(0, 8) + '01', { month: 'long', day: 'numeric' })}`} sub="On every connected account">{usd(s.free)}</Row>
+          {bills > 0 && <Row name="Bills paid" sub="Not counted">{usd(bills)}</Row>}
         </ul>
-        <p className="q">Starts over on the 1st. Paychecks, transfers and card payments don’t count.</p>
+        <p className="q">Starts over on the 1st. Your bills, paychecks, transfers and card payments don’t count.</p>
         <p className="acts"><button className="lk" onClick={() => setEdit(true)}>Change limit</button></p>
       </> : (
         <form onSubmit={(e) => { e.preventDefault(); save(String(new FormData(e.currentTarget).get('limit'))) }}>
-          <label>Most to spend in a month<input name="limit" inputMode="decimal" placeholder="Empty for no limit" autoComplete="off" defaultValue={limit ?? ''} /></label>
+          <label>Most to spend in a month, besides bills<input name="limit" inputMode="decimal" placeholder="Empty for no limit" autoComplete="off" defaultValue={limit ?? ''} /></label>
           <div className="act"><button className="fill">Save limit</button>{edit && <button type="button" onClick={() => setEdit(false)}>Cancel</button>}</div>
         </form>
       )}
