@@ -29,20 +29,17 @@ h2{font-size:21px;font-weight:650;line-height:1.2}
 /* Header: the menu, then when it is and what is next. */
 .page{min-height:100dvh;display:flex;flex-direction:column;position:relative;overflow-x:clip}main{flex:1}
 header{padding:20px var(--pad) 0}
-.tools{display:flex;gap:4px;flex:none}.tools button{min-width:44px}
-.top{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:550}
+.tools{position:absolute;z-index:7;top:22px;right:calc(var(--pad) - 8px);display:flex}.tools svg{width:20px;height:20px}.tools button{min-width:44px}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .top :is(.tabs a,.tools button){display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;color:var(--quiet);text-decoration:none}
-.tabs{display:flex;gap:2px;flex:1}.tabs a{flex:1;padding:0 8px}.top .tabs a[aria-current]{background:var(--accent);color:var(--onacc);font-weight:650}.top :is(.tabs a:not([aria-current]),.tools button):hover{color:var(--ink);background:var(--a)}
+.tabs{position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;width:min(440px,100vw - 24px);padding:6px;border-radius:22px;font-size:15px;font-weight:550;background:color-mix(in srgb,var(--raised) 94%,transparent);border:1px solid var(--hair);box-shadow:inset 0 1px 0 var(--sheen),0 14px 30px -12px var(--shade);backdrop-filter:blur(18px)}.top .tabs a{flex:1;min-height:48px;padding:0 8px;border-radius:16px}.top .tabs a[aria-current]{background:var(--accent);color:var(--onacc);font-weight:650}.top :is(.tabs a:not([aria-current]),.tools button):hover{color:var(--ink);background:var(--a)}
 .when{font-size:16px;color:var(--quiet)}#date{color:var(--ink);font-weight:650}#wx{margin-left:10px}#wx svg{display:none}
 h1{font-size:clamp(24px,1.7vw,34px);line-height:1.2;font-weight:650;letter-spacing:-.015em;margin:4px 0 6px;text-wrap:balance}
 #next{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;min-height:48px}
 #next p{font-size:17px;line-height:1.3}#next p b{font-weight:650}#next p span{color:var(--quiet);font-size:16px}#next .lk{padding:0 6px}
 #stat{padding:10px var(--pad) 0;display:flex;gap:0 18px;flex-wrap:wrap;align-items:center;font-size:15px}
-@media(max-width:1099px){header{padding-top:10px}.top{margin-bottom:14px}.tabs .gl{display:none}#next p{flex:1 1 100%}h1{font-size:26px}}
-@media(min-width:1100px){body{padding-left:112px}
-.top{position:fixed;z-index:7;left:20px;top:20px;width:92px;height:calc(100dvh - 40px);overflow:auto;flex-direction:column;align-items:stretch;gap:22px;padding:10px;border-radius:26px;font-size:14px;background:var(--glass);border:1px solid var(--hair);box-shadow:inset 0 1px 0 var(--sheen),0 18px 40px -20px var(--shade);backdrop-filter:blur(18px)}
-.tabs{flex:none;flex-direction:column;gap:6px}.top .tabs a{flex-direction:column;gap:4px;min-height:64px;padding:0;border-radius:18px}.tools{margin-top:auto;gap:0}.tools button{flex:1;min-width:0}.tools svg{width:18px;height:18px}
-header{padding-top:28px}}
+@media(max-width:1099px){header{padding-top:10px}.tools{top:8px}.when{display:flex;flex-wrap:wrap;align-items:center;min-height:44px;padding-right:92px}.home .when{display:block;padding:10px 0 0}#next p{flex:1 1 100%}h1{font-size:26px}}
+@media(min-width:1100px){header{padding-top:28px}}
 
 /* Home: the time over the mountains, and everything on glass */
 #scene{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
@@ -56,7 +53,7 @@ header{padding-top:28px}}
 #quick ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 4px;padding-top:6px}#quick .on button:not(.new){touch-action:none;user-select:none;cursor:grab}#quick .held{opacity:.55}#quick .held button{background:var(--a);outline:2px dashed var(--quiet)}#quick li>*{display:grid;justify-items:center;gap:8px;width:100%;padding:12px 0;border-radius:16px;text-align:center;font-size:15px;color:inherit;text-decoration:none;overflow-wrap:anywhere}#quick li>*:hover{background:var(--a)}
 #quick b{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;font-size:22px;background:var(--a);box-shadow:inset 0 1px 0 var(--sheen)}#quick .new b{background:none;box-shadow:inset 0 0 0 2px var(--hair);font-weight:400}
 #cash{display:flex;align-items:center;justify-content:space-between;gap:14px;color:inherit;text-decoration:none;font-weight:650;font-size:17px}#cash small{display:block;font-size:15px;font-weight:400;color:var(--quiet)}#cash b{font-size:30px;letter-spacing:-.02em}#cash:hover{background:var(--a)}
-@media(min-width:1100px){.home #hello,.home #wx{position:absolute;top:28px;border-radius:20px;background:var(--glass);border:1px solid var(--hair);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 var(--sheen)}.home #hello{left:var(--pad);padding:12px 20px;color:var(--ink);font-weight:550}.home #wx{right:var(--pad);padding:16px 20px;max-width:250px;display:flex;align-items:center;gap:14px;text-align:left;color:var(--ink);line-height:1.35}#wx svg{display:block;flex:none}}
+@media(min-width:1100px){.home #hello,.home #wx{position:absolute;top:28px;border-radius:20px;background:var(--glass);border:1px solid var(--hair);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 var(--sheen)}.home #hello{left:var(--pad);padding:12px 20px;color:var(--ink);font-weight:550}.home #wx{left:var(--pad);top:88px;margin:0;padding:12px 20px;max-width:250px;display:flex;align-items:center;gap:14px;text-align:left;color:var(--ink);line-height:1.35}#wx svg{display:block;flex:none}}
 @media(max-width:1099px){#tab-home{grid-template-columns:1fr 1fr}#tab-home>div:last-child{grid-column:1/-1;grid-row:1}}
 @media(max-width:759px){#tab-home{grid-template-columns:minmax(0,1fr)}#tab-home>div:last-child{grid-row:2}#clock b{font-size:84px}#quick ul{gap:4px 2px}#quick li>*{padding-inline:0;font-size:13px}}
 
@@ -72,10 +69,7 @@ header{padding-top:28px}}
 .cyc{min-width:84px}.cyc+span{flex:1}
 .fly{position:fixed;left:0;top:0;z-index:20;background:var(--ink);color:var(--ground);border-radius:12px;padding:8px 16px;font-weight:650;pointer-events:none;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 .hit{animation:hit 1.2s}@keyframes hit{0%,50%{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}}
-@media(max-width:1099px){body:has(#dump){padding-bottom:104px}
-#dump{position:fixed;margin:0;inset:auto 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--ground);border-top:1px solid var(--hair);display:flex;flex-direction:column-reverse}
-#dump form{padding-left:16px}#box{font-size:17px;padding:13px 0}#go{padding:0 16px}
-#seen{padding:0 8px 6px;max-height:36vh;overflow:auto}}
+@media(max-width:1099px){#dump form{padding-left:16px}#box{font-size:17px;padding:13px 0}#go{padding:0 16px}#seen{padding-inline:8px}}
 
 /* The page: calendar and notes on one side, the picked day and to-dos on the other */
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:20px var(--pad) var(--pad);align-items:start}
@@ -253,11 +247,11 @@ dialog label input:not([type=checkbox]),dialog select,dialog textarea{width:100%
 dialog .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--main)}
 .act a{color:inherit;font-weight:650;text-underline-offset:4px;padding:10px 0}.act{display:flex;flex-wrap:wrap;gap:20px;align-items:center}.act button{font-weight:650}.act .ok{background:var(--main);color:var(--onmain);border-radius:12px;padding:0 24px;margin-left:auto}
 .pick{display:block;width:100%;min-height:50px;font-size:17px;font-weight:550;border-top:1px solid var(--hair)}.pick small{display:block;color:var(--quiet);font-size:15px;font-weight:400}
-#toast{position:fixed;z-index:15;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--ground);border-radius:12px;padding:3px 20px;display:flex;gap:18px;align-items:center;font-weight:550;max-width:calc(100vw - 20px);width:max-content}
+#toast{position:fixed;z-index:15;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--ground);border-radius:12px;padding:3px 20px;display:flex;gap:18px;align-items:center;font-weight:550;max-width:calc(100vw - 20px);width:max-content}
 #toast button{font-weight:650;text-decoration:underline;text-underline-offset:4px;padding:0 8px;margin-right:-8px}
 /* The page's ring is the toast's own color. */
 #toast button:focus-visible{outline-color:var(--ground);outline-offset:-4px}
-@media(max-width:1099px){body:has(#dump) #toast{bottom:calc(92px + env(safe-area-inset-bottom))}}
+
 
 /* Added: settings. */
 dialog h3{font-size:17px;font-weight:650;margin:20px 0 6px}dialog .row{display:flex;gap:10px;align-items:end}dialog .row label{flex:1}dialog .row button{font-weight:650;padding:0 6px;min-height:48px}dialog h3+form{grid-template-columns:1fr}
